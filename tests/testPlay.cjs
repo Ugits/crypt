@@ -90,6 +90,24 @@ async function main() {
         });
       }
 
+      async function ensureInSoloSetup() {
+        const inLobby = await evaluate('!!document.querySelector(".lobby-container")');
+        if (inLobby) {
+          console.log('Lobby detected. Clicking Solo Mode...');
+          await evaluate('document.querySelector(".lobby-btn.solo-btn").click()');
+          await new Promise(r => setTimeout(r, 500));
+        }
+      }
+
+      const initiallyInLobby = await evaluate('!!document.querySelector(".lobby-container")');
+      if (!initiallyInLobby) {
+        console.log('Not in lobby. Reloading page to reset...');
+        await evaluate('window.location.reload()');
+        await new Promise(r => setTimeout(r, 1500));
+      }
+
+      await ensureInSoloSetup();
+
       // Ensure we are in setup phase with a clean board
       const isResetNeeded = await evaluate('document.querySelectorAll(".board-wrapper").length > 1 || (!!document.querySelector(".action-footer button") && document.querySelector(".action-footer button").textContent.trim() === "Play Again") || document.querySelectorAll(".marker").length > 0');
       if (isResetNeeded) {
@@ -108,6 +126,7 @@ async function main() {
           console.log('Reloading page to reset...');
           await evaluate('window.location.reload()');
           await new Promise(r => setTimeout(r, 1500));
+          await ensureInSoloSetup();
         }
       }
 

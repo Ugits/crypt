@@ -8,9 +8,12 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test:play": "node tests/testPlay.cjs"
+    "test:play": "node tests/testPlay.cjs",
+    "test:multiplayer": "node tests/testMultiplayer.cjs",
+    "bot": "node \"C:\\Users\\JonasUllvahn\\.gemini\\antigravity-ide\\brain\\1568f293-9cb8-4911-b38a-c1b9f2532252\\scratch\\interactiveBot.js\""
   },
   "dependencies": {
+    "peerjs": "^1.5.5",
     "react": "^19.2.6",
     "react-dom": "^19.2.6"
   },

@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import { Peer } from "peerjs";
+import type { DataConnection } from "peerjs";
 
 import Cell from "./Cell";
 import Instructions from "./Instructions";
@@ -19,8 +21,20 @@ import { createMarker } from "../logic/markerLogic";
 import { checkPathExists, checkPlayPathConnected, areCellsAdjacent } from "../logic/pathfinding";
 
 const board = createBoard();
+const ROOM_PREFIX = "sphinx-game-";
+
+function generateRoomCode(): string {
+    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    let result = "";
+    for (let i = 0; i < 5; i++) {
+        result += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return result;
+}
 
 export default function GameBoard() {
+    const [gameMode, setGameMode] = useState<"solo" | "multiplayer" | null>(null);
+
     const [state, setState] =
         useState<GameState>({
             markers: [],
@@ -33,13 +47,265 @@ export default function GameBoard() {
     const [playMessage, setPlayMessage] = useState<string>("");
     const [setupError, setSetupError] = useState<string>("");
 
+    // PeerJS states
+    const [peer, setPeer] = useState<Peer | null>(null);
+    const [conn, setConn] = useState<DataConnection | null>(null);
+    const [roomCode, setRoomCode] = useState<string>("");
+    const [joinCode, setJoinCode] = useState<string>("");
+    const [role, setRole] = useState<"host" | "guest" | null>(null);
+
+    // Opponent secrets and guesses
+    const [opponentSecret, setOpponentSecret] = useState<Marker[]>([]);
+    const [opponentGuesses, setOpponentGuesses] = useState<Marker[]>([]);
+    const [isOpponentReady, setIsOpponentReady] = useState<boolean>(false);
+
+    // Clean up PeerJS instances on unmount using refs to avoid closing on state updates
+    const connRef = useRef<DataConnection | null>(null);
+    const peerRef = useRef<Peer | null>(null);
+
+    useEffect(() => {
+        connRef.current = conn;
+    }, [conn]);
+
+    useEffect(() => {
+        peerRef.current = peer;
+    }, [peer]);
+
+    const handleIncomingDataRef = useRef(handleIncomingData);
+    useEffect(() => {
+        handleIncomingDataRef.current = handleIncomingData;
+    });
+
+    useEffect(() => {
+        return () => {
+            if (connRef.current) connRef.current.close();
+            if (peerRef.current) peerRef.current.destroy();
+        };
+    }, []);
+
     const hasEntrance = state.markers.some(m => m.type === "entrance");
     const hasTreasure = state.markers.some(m => m.type === "treasure");
     const wallsCount = state.markers.filter(m => m.type === "wall").length;
     const setupReady = hasEntrance && hasTreasure && wallsCount === 15;
 
+    // Host Room
+    function handleHostGame() {
+        const code = generateRoomCode();
+        setRole("host");
+        setGameMode("multiplayer");
+        setSetupError("");
+
+        const newPeer = new Peer(`${ROOM_PREFIX}${code}`);
+        setPeer(newPeer);
+
+        newPeer.on("open", () => {
+            console.log("Host Peer ID:", newPeer.id);
+            setRoomCode(code);
+        });
+
+        newPeer.on("connection", (connection) => {
+            console.log("Guest connected to host.");
+            setupConnection(connection);
+        });
+
+        newPeer.on("error", (err) => {
+            console.error("PeerJS host error:", err);
+            setSetupError("Failed to host room. Please try again.");
+            setRoomCode("");
+            setGameMode(null);
+            newPeer.destroy();
+        });
+    }
+
+    // Join Room
+    function handleJoinGame() {
+        if (joinCode.length !== 5) return;
+        setRole("guest");
+        setGameMode("multiplayer");
+        setRoomCode(joinCode);
+        setSetupError("");
+
+        const newPeer = new Peer();
+        setPeer(newPeer);
+
+        newPeer.on("open", () => {
+            console.log("Guest Peer ID:", newPeer.id);
+            const connection = newPeer.connect(`${ROOM_PREFIX}${joinCode}`);
+            setupConnection(connection);
+        });
+
+        newPeer.on("error", (err) => {
+            console.error("PeerJS guest error:", err);
+            setSetupError("Failed to connect. Please verify room code.");
+            setGameMode(null);
+            newPeer.destroy();
+        });
+    }
+
+    // Setup network connections
+    function setupConnection(connection: DataConnection) {
+        const handleOpen = () => {
+            console.log("WebRTC P2P Connection opened.");
+            setConn(connection);
+            setState(prev => ({
+                ...prev,
+                phase: "setup",
+            }));
+            setSetupError("");
+        };
+
+        if (connection.open) {
+            handleOpen();
+        } else {
+            connection.on("open", handleOpen);
+        }
+
+        connection.on("data", (data) => {
+            handleIncomingDataRef.current(data);
+        });
+
+        connection.on("close", () => {
+            console.log("WebRTC Connection closed.");
+            setSetupError("Opponent disconnected.");
+            handleCancelConnection();
+        });
+
+        connection.on("error", (err) => {
+            console.error("Connection error:", err);
+            setSetupError("Connection error. Returning to lobby.");
+            handleCancelConnection();
+        });
+    }
+
+    // Handle cancel or leave
+    function handleCancelConnection() {
+        if (conn) conn.close();
+        if (peer) peer.destroy();
+        setPeer(null);
+        setConn(null);
+        setGameMode(null);
+        setRole(null);
+        setRoomCode("");
+        setJoinCode("");
+        setOpponentSecret([]);
+        setOpponentGuesses([]);
+        setIsOpponentReady(false);
+        setPlayMarkers([]);
+        setGameWon(false);
+        setPlayMessage("");
+        setState({
+            markers: [],
+            phase: "setup",
+            activeTool: "entrance",
+        });
+    }
+
+    // Handle incoming P2P WebRTC data
+    function handleIncomingData(data: unknown) {
+        if (!data || typeof data !== "object") return;
+        const msg = data as {
+            type?: string;
+            markers?: Marker[];
+            position?: string;
+            isWall?: boolean;
+            nextTurn?: boolean;
+        };
+
+        switch (msg.type) {
+            case "ready": {
+                const opponentMarkers = msg.markers || [];
+                setOpponentSecret(opponentMarkers);
+                setIsOpponentReady(true);
+
+                if (state.phase === "setup-waiting") {
+                    const initialGuesses = opponentMarkers.filter(
+                        m => m.type === "entrance" || m.type === "treasure"
+                    );
+                    setPlayMarkers(initialGuesses);
+
+                    if (role === "host") {
+                        setPlayMessage("Your turn! Guess the path on your opponent's board.");
+                        setState(prev => ({
+                            ...prev,
+                            phase: "playing",
+                        }));
+                    } else {
+                        setPlayMessage("Opponent's turn. Waiting for their guess...");
+                        setState(prev => ({
+                            ...prev,
+                            phase: "playing-waiting",
+                        }));
+                    }
+                }
+                break;
+            }
+
+            case "guess": {
+                const position = msg.position || "";
+                const isWall = !!msg.isWall;
+                const nextTurn = !!msg.nextTurn;
+                const typeSuffix = isWall ? "wall" : "path";
+                const newGuess: Marker = {
+                    id: `opponent-guess-${position}`,
+                    type: `opponent-guess ${typeSuffix}` as MarkerType,
+                    position,
+                };
+
+                setOpponentGuesses(prev => [...prev, newGuess]);
+
+                if (nextTurn) {
+                    if (state.phase === "playing-waiting") {
+                        setPlayMessage("Your turn! Guess the path on your opponent's board.");
+                        setState(prev => ({
+                            ...prev,
+                            phase: "playing",
+                        }));
+                    }
+                } else {
+                    setPlayMessage("Opponent guessed a path. They are guessing again...");
+                }
+                break;
+            }
+
+            case "victory": {
+                const position = msg.position || "";
+                if (position) {
+                    const newGuess: Marker = {
+                        id: `opponent-guess-${position}`,
+                        type: "opponent-guess path",
+                        position,
+                    };
+                    setOpponentGuesses(prev => [...prev, newGuess]);
+                }
+                setGameWon(true);
+                setPlayMessage("Defeat! Opponent connected their path first!");
+                setState(prev => ({
+                    ...prev,
+                    phase: "finished",
+                }));
+                break;
+            }
+
+            case "play-again": {
+                setPlayMarkers([]);
+                setOpponentSecret([]);
+                setOpponentGuesses([]);
+                setIsOpponentReady(false);
+                setGameWon(false);
+                setPlayMessage("");
+                setSetupError("");
+                setState({
+                    markers: [],
+                    phase: "setup",
+                    activeTool: "entrance",
+                });
+                break;
+            }
+        }
+    }
+
     function handleCellClick(id: string) {
-        if (state.phase === "finished") return;
+        if (state.phase !== "setup") return;
 
         const existingMarker = state.markers.find(m => m.position === id);
 
@@ -113,24 +379,18 @@ export default function GameBoard() {
             if (prev.activeTool === "entrance") {
                 const entranceIdx = prev.markers.findIndex(m => m.type === "entrance");
                 if (entranceIdx >= 0) {
-                    // Move existing entrance
                     newMarkers[entranceIdx] = { ...newMarkers[entranceIdx], position: id };
                 } else {
-                    // Place new entrance
                     newMarkers.push(createMarker("entrance", id));
                 }
-                // Auto-advance to treasure
                 nextTool = "treasure";
             } else if (prev.activeTool === "treasure") {
                 const treasureIdx = prev.markers.findIndex(m => m.type === "treasure");
                 if (treasureIdx >= 0) {
-                    // Move existing treasure
                     newMarkers[treasureIdx] = { ...newMarkers[treasureIdx], position: id };
                 } else {
-                    // Place new treasure
                     newMarkers.push(createMarker("treasure", id));
                 }
-                // Auto-advance to wall
                 nextTool = "wall";
             } else if (prev.activeTool === "wall") {
                 const currentWalls = prev.markers.filter(m => m.type === "wall").length;
@@ -148,7 +408,7 @@ export default function GameBoard() {
     }
 
     function selectTool(tool: MarkerType) {
-        if (state.phase === "finished") return;
+        if (state.phase !== "setup") return;
         setSetupError("");
         setState(prev => ({
             ...prev,
@@ -157,107 +417,327 @@ export default function GameBoard() {
     }
 
     function handleFinishSetup() {
-        const entrance = state.markers.find(m => m.type === "entrance");
-        const treasure = state.markers.find(m => m.type === "treasure");
-        
-        const initialPlayMarkers: Marker[] = [];
-        if (entrance) initialPlayMarkers.push({ ...entrance });
-        if (treasure) initialPlayMarkers.push({ ...treasure });
-        
-        setPlayMarkers(initialPlayMarkers);
+        if (gameMode === "solo") {
+            const entrance = state.markers.find(m => m.type === "entrance");
+            const treasure = state.markers.find(m => m.type === "treasure");
 
-        const isAlreadyConnected = entrance && treasure && checkPlayPathConnected(entrance.position, treasure.position, new Set<string>());
-        if (isAlreadyConnected) {
-            setGameWon(true);
-            setPlayMessage("Congratulations! You connected the entrance to the treasure!");
-        } else {
-            setGameWon(false);
-            setPlayMessage("Find the path from the entrance to the treasure! Click cells on the play board.");
-        }
+            const initialPlayMarkers: Marker[] = [];
+            if (entrance) initialPlayMarkers.push({ ...entrance });
+            if (treasure) initialPlayMarkers.push({ ...treasure });
 
-        setState(prev => ({
-            ...prev,
-            phase: "finished",
-        }));
-    }
+            setPlayMarkers(initialPlayMarkers);
 
-    function handlePlayCellClick(id: string) {
-        if (gameWon) return;
+            const isAlreadyConnected = entrance && treasure && checkPlayPathConnected(entrance.position, treasure.position, new Set<string>());
+            if (isAlreadyConnected) {
+                setGameWon(true);
+                setPlayMessage("Congratulations! You connected the entrance to the treasure!");
+            } else {
+                setGameWon(false);
+                setPlayMessage("Find the path from the entrance to the treasure! Click cells on the play board.");
+            }
 
-        const existingMarker = playMarkers.find(m => m.position === id);
-        
-        if (existingMarker) {
+            setState(prev => ({
+                ...prev,
+                phase: "finished",
+            }));
             return;
         }
 
-        const hasSecretWall = state.markers.some(m => m.type === "wall" && m.position === id);
-        
-        if (hasSecretWall) {
-            const wallMarker = createMarker("wall", id);
-            setPlayMarkers(prev => [...prev, wallMarker]);
-            setPlayMessage(`Ouch! You hit a wall at ${id}!`);
-        } else {
-            const pathMarker = createMarker("path", id);
-            setPlayMarkers(prev => [...prev, pathMarker]);
+        // Multiplayer Finish Setup
+        if (conn) {
+            conn.send({ type: "ready", markers: state.markers });
 
-            const entrance = state.markers.find(m => m.type === "entrance")?.position;
-            const treasure = state.markers.find(m => m.type === "treasure")?.position;
-            
-            if (entrance && treasure) {
-                const nextPaths = new Set(
-                    playMarkers.filter(m => m.type === "path").map(m => m.position)
+            if (isOpponentReady) {
+                const initialGuesses = opponentSecret.filter(
+                    m => m.type === "entrance" || m.type === "treasure"
                 );
-                nextPaths.add(id);
-                
-                if (checkPlayPathConnected(entrance, treasure, nextPaths)) {
-                    setGameWon(true);
-                    setPlayMessage("Congratulations! You connected the entrance to the treasure!");
+                setPlayMarkers(initialGuesses);
+
+                if (role === "host") {
+                    setPlayMessage("Your turn! Guess the path on your opponent's board.");
+                    setState(prev => ({
+                        ...prev,
+                        phase: "playing",
+                    }));
+                } else {
+                    setPlayMessage("Opponent's turn. Waiting for their guess...");
+                    setState(prev => ({
+                        ...prev,
+                        phase: "playing-waiting",
+                    }));
+                }
+            } else {
+                setState(prev => ({
+                    ...prev,
+                    phase: "setup-waiting",
+                }));
+            }
+        }
+    }
+
+    function handlePlayCellClick(id: string) {
+        if (gameMode === "solo") {
+            if (gameWon) return;
+
+            const existingMarker = playMarkers.find(m => m.position === id);
+            if (existingMarker) return;
+
+            const hasSecretWall = state.markers.some(m => m.type === "wall" && m.position === id);
+
+            if (hasSecretWall) {
+                const wallMarker = createMarker("wall", id);
+                setPlayMarkers(prev => [...prev, wallMarker]);
+                setPlayMessage(`Ouch! You hit a wall at ${id}!`);
+            } else {
+                const pathMarker = createMarker("path", id);
+                setPlayMarkers(prev => [...prev, pathMarker]);
+
+                const entrance = state.markers.find(m => m.type === "entrance")?.position;
+                const treasure = state.markers.find(m => m.type === "treasure")?.position;
+
+                if (entrance && treasure) {
+                    const nextPaths = new Set(
+                        playMarkers.filter(m => m.type === "path").map(m => m.position)
+                    );
+                    nextPaths.add(id);
+
+                    if (checkPlayPathConnected(entrance, treasure, nextPaths)) {
+                        setGameWon(true);
+                        setPlayMessage("Congratulations! You connected the entrance to the treasure!");
+                    } else {
+                        setPlayMessage("Path is clear. Keep going!");
+                    }
                 } else {
                     setPlayMessage("Path is clear. Keep going!");
                 }
-            } else {
-                setPlayMessage("Path is clear. Keep going!");
+            }
+            return;
+        }
+
+        // Multiplayer guessing logic
+        if (state.phase !== "playing" || gameWon) return;
+
+        const existing = playMarkers.find(m => m.position === id);
+        if (existing) return;
+
+        const hasSecretWall = opponentSecret.some(m => m.type === "wall" && m.position === id);
+
+        if (hasSecretWall) {
+            const wallMarker = createMarker("wall", id);
+            setPlayMarkers(prev => [...prev, wallMarker]);
+            setPlayMessage(`Ouch! You hit a wall at ${id}! Pass turn.`);
+
+            setState(prev => ({
+                ...prev,
+                phase: "playing-waiting",
+            }));
+            setPlayMessage("Opponent's turn. Waiting for their guess...");
+
+            if (conn) {
+                conn.send({
+                    type: "guess",
+                    position: id,
+                    isWall: true,
+                    nextTurn: true,
+                });
+            }
+        } else {
+            const pathMarker = createMarker("path", id);
+            const updatedMarkers = [...playMarkers, pathMarker];
+            setPlayMarkers(updatedMarkers);
+            setPlayMessage(`Path is clear at ${id}! Guess again.`);
+
+            const entrancePos = opponentSecret.find(m => m.type === "entrance")?.position;
+            const treasurePos = opponentSecret.find(m => m.type === "treasure")?.position;
+
+            if (entrancePos && treasurePos) {
+                const nextPaths = new Set(
+                    updatedMarkers.filter(m => m.type === "path").map(m => m.position)
+                );
+
+                if (checkPlayPathConnected(entrancePos, treasurePos, nextPaths)) {
+                    setGameWon(true);
+                    setPlayMessage("Congratulations! You connected the entrance to the treasure!");
+                    setState(prev => ({
+                        ...prev,
+                        phase: "finished",
+                    }));
+                    if (conn) {
+                        conn.send({ type: "victory", position: id });
+                    }
+                    return;
+                }
+            }
+
+            if (conn) {
+                conn.send({
+                    type: "guess",
+                    position: id,
+                    isWall: false,
+                    nextTurn: false,
+                });
             }
         }
     }
 
     function handlePlayAgain() {
-        setState(prev => ({
-            ...prev,
-            markers: [],
-            phase: "setup",
-            activeTool: "entrance",
-        }));
+        if (gameMode === "solo") {
+            setState({
+                markers: [],
+                phase: "setup",
+                activeTool: "entrance",
+            });
+            setPlayMarkers([]);
+            setGameWon(false);
+            setPlayMessage("");
+            setSetupError("");
+            return;
+        }
+
+        // Multiplayer reset
+        if (conn) {
+            conn.send({ type: "play-again" });
+        }
         setPlayMarkers([]);
+        setOpponentSecret([]);
+        setOpponentGuesses([]);
+        setIsOpponentReady(false);
         setGameWon(false);
         setPlayMessage("");
         setSetupError("");
+        setState({
+            markers: [],
+            phase: "setup",
+            activeTool: "entrance",
+        });
+    }
+
+    // Lobby dashboard view
+    if (gameMode === null) {
+        return (
+            <div className="app-layout">
+                <header className="header">
+                    <h1 className="title">sphinx</h1>
+                </header>
+
+                <div className="lobby-container">
+                    <h2 className="lobby-title">Sphinx Maze Game</h2>
+                    <p className="lobby-subtitle">Build a secret maze and guess your friend's path before they guess yours!</p>
+
+                    <div className="lobby-cards">
+                        <div className="lobby-card">
+                            <h3>Solo Mode</h3>
+                            <p>Practice building and solving mazes by yourself.</p>
+                            <button className="action-btn start-btn lobby-btn solo-btn" onClick={() => setGameMode("solo")}>
+                                Play Solo
+                            </button>
+                        </div>
+
+                        <div className="lobby-card">
+                            <h3>Host Game</h3>
+                            <p>Create a game room and invite a friend.</p>
+                            <button className="action-btn start-btn" onClick={handleHostGame}>
+                                Host Room
+                            </button>
+                        </div>
+
+                        <div className="lobby-card">
+                            <h3>Join Game</h3>
+                            <p>Enter a 5-letter room code to join your friend.</p>
+                            <input
+                                className="lobby-input"
+                                type="text"
+                                placeholder="CODE"
+                                maxLength={5}
+                                value={joinCode}
+                                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                            />
+                            <button className="action-btn start-btn" onClick={handleJoinGame} disabled={joinCode.length !== 5}>
+                                Join Room
+                            </button>
+                        </div>
+                    </div>
+                    {setupError && <div className="alert-message">{setupError}</div>}
+                </div>
+            </div>
+        );
+    }
+
+    // Waiting connection screen
+    if (gameMode === "multiplayer" && !conn) {
+        const isCreatingRoom = role === "host" && !roomCode;
+        return (
+            <div className="app-layout">
+                <header className="header">
+                    <h1 className="title">sphinx</h1>
+                </header>
+
+                <div className="transition-screen">
+                    {isCreatingRoom ? (
+                        <>
+                            <h2>Creating Room...</h2>
+                            <div className="waiting-spinner" />
+                            <p className="lobby-subtitle">Setting up connection server...</p>
+                        </>
+                    ) : role === "host" ? (
+                        <>
+                            <h2>Room Created</h2>
+                            <p>Share this code with your friend to connect:</p>
+                            <div className="room-code-badge">{roomCode}</div>
+                            <div className="waiting-spinner" />
+                            <p className="lobby-subtitle">Waiting for player 2 to join...</p>
+                        </>
+                    ) : (
+                        <>
+                            <h2>Connecting to Room</h2>
+                            <p>Joining room code: <strong>{roomCode}</strong></p>
+                            <div className="waiting-spinner" />
+                        </>
+                    )}
+                    <button
+                        className="action-btn edit-btn"
+                        onClick={handleCancelConnection}
+                        style={{ marginTop: "16px" }}
+                    >
+                        Cancel & Return to Lobby
+                    </button>
+                </div>
+            </div>
+        );
     }
 
     return (
         <div className="app-layout">
             <header className="header">
                 <h1 className="title">sphinx</h1>
+                {gameMode === "multiplayer" && (
+                    <div className="header-status">
+                        <span className="status-badge">Room: {roomCode}</span>
+                        <span className={`player-tag ${role === "host" ? "p1" : "p2"}`}>
+                            {role === "host" ? "P1 (Host)" : "P2 (Guest)"}
+                        </span>
+                    </div>
+                )}
             </header>
 
             <div className="board-area">
                 {/* Left Board: Setup Board */}
                 <div className="board-wrapper">
-                    {state.phase === "finished" && <h3 className="board-title">Setup Board (Secret)</h3>}
-                    <div className={`board ${state.phase === "finished" ? "finished" : ""}`}>
+                    {state.phase !== "setup" && <h3 className="board-title">Your Secret Board</h3>}
+                    <div className={`board ${state.phase !== "setup" ? "finished" : ""}`}>
                         {board.map(cell => {
                             const isEntranceTool = state.activeTool === "entrance";
                             const isEdge = cell.id.startsWith("A") || cell.id.startsWith("G") || cell.id.endsWith("1") || cell.id.endsWith("7");
-                            
+
                             let blocksPath = false;
-                            
+
                             const entranceMarker = state.markers.find(m => m.type === "entrance");
                             const treasureMarker = state.markers.find(m => m.type === "treasure");
                             const wallMarkers = state.markers.filter(m => m.type === "wall");
                             const wallPositions = new Set(wallMarkers.map(m => m.position));
-                            
+
                             const hasExisting = state.markers.some(m => m.position === cell.id);
-                            
+
                             if (!hasExisting) {
                                 if (state.activeTool === "entrance" && treasureMarker) {
                                     const isAdjacent = areCellsAdjacent(cell.id, treasureMarker.position);
@@ -271,13 +751,17 @@ export default function GameBoard() {
                                     blocksPath = !checkPathExists(entranceMarker.position, treasureMarker.position, testWalls);
                                 }
                             }
-                            
+
                             const disabledPlacement = (isEntranceTool && !isEdge) || blocksPath;
+                            const cellMarkers = state.phase === "setup"
+                                ? state.markers
+                                : [...state.markers, ...opponentGuesses];
+
                             return (
                                 <Cell
                                     key={cell.id}
                                     cell={cell}
-                                    markers={state.markers}
+                                    markers={cellMarkers}
                                     onClick={state.phase === "setup" ? handleCellClick : () => {}}
                                     disabledPlacement={state.phase === "setup" && disabledPlacement}
                                 />
@@ -316,8 +800,8 @@ export default function GameBoard() {
                     </div>
                 )}
 
-                {/* Right Board: Play Board */}
-                {state.phase === "finished" && (
+                {/* Right Board / Setup Waiting / Finished / Play Board */}
+                {gameMode === "solo" && state.phase === "finished" && (
                     <div className="board-wrapper">
                         <h3 className="board-title">Play Board</h3>
                         <div className={`board ${gameWon ? "finished" : ""}`}>
@@ -332,14 +816,63 @@ export default function GameBoard() {
                         </div>
                     </div>
                 )}
+
+                {gameMode === "multiplayer" && state.phase === "setup-waiting" && (
+                    <div className="board-wrapper" style={{ minWidth: "320px", justifyContent: "center" }}>
+                        <div className="lobby-card" style={{ padding: "32px", width: "100%", boxSizing: "border-box" }}>
+                            <h3>Setup Completed!</h3>
+                            <div className="waiting-spinner" style={{ margin: "16px auto" }} />
+                            <p className="lobby-subtitle" style={{ margin: 0 }}>Waiting for opponent to finish setup...</p>
+                        </div>
+                    </div>
+                )}
+
+                {gameMode === "multiplayer" && (state.phase === "playing" || state.phase === "playing-waiting") && (
+                    <div className="board-wrapper">
+                        <h3 className="board-title">Guess Board</h3>
+                        <div className={`board ${state.phase === "playing-waiting" ? "finished" : ""}`}>
+                            {board.map(cell => (
+                                <Cell
+                                    key={cell.id}
+                                    cell={cell}
+                                    markers={playMarkers}
+                                    onClick={handlePlayCellClick}
+                                />
+                            ))}
+                        </div>
+                    </div>
+                )}
+
+                {gameMode === "multiplayer" && state.phase === "finished" && (
+                    <div className="board-wrapper">
+                        <h3 className="board-title">Opponent's Secret Board</h3>
+                        <div className="board finished">
+                            {board.map(cell => (
+                                <Cell
+                                    key={cell.id}
+                                    cell={cell}
+                                    markers={[
+                                        ...opponentSecret,
+                                        ...playMarkers.filter(m => m.type === "path")
+                                    ]}
+                                    onClick={() => {}}
+                                />
+                            ))}
+                        </div>
+                    </div>
+                )}
             </div>
 
             <div className="footer-area">
-                <Instructions 
-                    text={state.phase === "setup" ? (setupError || getSetupInstruction(state.markers, state.activeTool)) : playMessage} 
+                <Instructions
+                    text={
+                        state.phase === "setup"
+                            ? (setupError || getSetupInstruction(state.markers, state.activeTool))
+                            : (state.phase === "setup-waiting" ? "Waiting for opponent to finish setup..." : playMessage)
+                    }
                     isError={state.phase === "setup" && !!setupError}
                 />
-                
+
                 <div className="action-footer">
                     {state.phase === "setup" ? (
                         <button
@@ -347,14 +880,21 @@ export default function GameBoard() {
                             onClick={handleFinishSetup}
                             style={{ visibility: setupReady ? "visible" : "hidden" }}
                         >
-                            Start Game
+                            {gameMode === "solo" ? "Start Game" : "Finish Setup"}
                         </button>
                     ) : (
-                        gameWon && (
-                            <button className="action-btn start-btn" onClick={handlePlayAgain}>
-                                Play Again
-                            </button>
-                        )
+                        <div style={{ display: "flex", gap: "16px" }}>
+                            {gameWon && (
+                                <button className="action-btn start-btn" onClick={handlePlayAgain}>
+                                    Play Again
+                                </button>
+                            )}
+                            {gameMode === "multiplayer" && (
+                                <button className="action-btn edit-btn" onClick={handleCancelConnection}>
+                                    Leave Room
+                                </button>
+                            )}
+                        </div>
                     )}
                 </div>
             </div>
