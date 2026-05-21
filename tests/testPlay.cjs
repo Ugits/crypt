@@ -145,8 +145,30 @@ async function main() {
         })()
       `);
 
-      // 2. Click Cell A6 to place Treasure
-      console.log('Clicking cell A6 to place Treasure...');
+      // 2. Click Cell A5 to place Treasure
+      console.log('Clicking cell A5 to place Treasure...');
+      await evaluate(`
+        (() => {
+          const cells = Array.from(document.querySelectorAll(".board .cell"));
+          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "A5");
+          if (!cell) throw new Error("Cell A5 not found");
+          cell.click();
+        })()
+      `);
+
+      // 3. Place wall at B7 to begin wall setup
+      console.log('Clicking cell B7 to place a wall...');
+      await evaluate(`
+        (() => {
+          const cells = Array.from(document.querySelectorAll(".board .cell"));
+          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "B7");
+          if (!cell) throw new Error("Cell B7 not found");
+          cell.click();
+        })()
+      `);
+
+      // 4. Try placing a wall at A6 (which would block the path since A7 only has B7 and A6 as neighbors)
+      console.log('Attempting to click A6 (should trigger path blockage error)...');
       await evaluate(`
         (() => {
           const cells = Array.from(document.querySelectorAll(".board .cell"));
@@ -156,9 +178,28 @@ async function main() {
         })()
       `);
 
-      // 3. Click 15 cells to place walls
-      const walls = ["B6", "B7", "C6", "C7", "D6", "D7", "E5", "E6", "E7", "F5", "F6", "F7", "G5", "G6", "G7"];
-      console.log(`Placing ${walls.length} walls...`);
+      const pathBlockedMsg = await evaluate('document.querySelector(".instructions h2").textContent');
+      console.log(`Instruction after blocking path: "${pathBlockedMsg}"`);
+      if (pathBlockedMsg !== "Cannot place wall here: it blocks all paths from entrance to treasure!") {
+        throw new Error(`Expected path blocking error but got: "${pathBlockedMsg}"`);
+      }
+
+      const wallPlacedOnBlocked = await evaluate(`
+        (() => {
+          const cells = Array.from(document.querySelectorAll(".board .cell"));
+          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "A6");
+          return cell.querySelectorAll(".marker.wall").length > 0;
+        })()
+      `);
+      if (wallPlacedOnBlocked) {
+        throw new Error('Wall marker should not have been placed on cell A6');
+      }
+
+      await takeScreenshot('path_blocking_error.png');
+
+      // 5. Click the remaining 14 cells to place walls (total 15 walls)
+      const walls = ["B6", "C6", "C7", "D6", "D7", "E5", "E6", "E7", "F5", "F6", "F7", "G5", "G6", "G7"];
+      console.log(`Placing remaining ${walls.length} walls...`);
       for (const wallId of walls) {
         await evaluate(`
           (() => {
@@ -219,14 +260,14 @@ async function main() {
       console.log(`Instruction message: "${msg}"`);
       await takeScreenshot('play_click_b6.png');
 
-      // Click the treasure cell (A6) on Play Board to win the game
-      console.log('Clicking cell A6 (treasure) on Play Board...');
+      // Click the treasure cell (A5) on Play Board to win the game
+      console.log('Clicking cell A5 (treasure) on Play Board...');
       await evaluate(`
         (() => {
           const playBoard = document.querySelectorAll(".board-wrapper")[1];
           const cells = Array.from(playBoard.querySelectorAll(".cell"));
-          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "A6");
-          if (!cell) throw new Error("Cell A6 not found on Play Board");
+          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "A5");
+          if (!cell) throw new Error("Cell A5 not found on Play Board");
           cell.click();
         })()
       `);

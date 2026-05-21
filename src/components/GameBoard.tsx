@@ -16,6 +16,7 @@ import {
 } from "../logic/gameFlow";
 
 import { createMarker } from "../logic/markerLogic";
+import { checkPathExists } from "../logic/pathfinding";
 
 const board = createBoard();
 
@@ -53,11 +54,44 @@ export default function GameBoard() {
             return;
         }
 
+        const entranceMarker = state.markers.find(m => m.type === "entrance");
+        const treasureMarker = state.markers.find(m => m.type === "treasure");
+        const wallMarkers = state.markers.filter(m => m.type === "wall");
+        const wallPositions = new Set(wallMarkers.map(m => m.position));
+
         if (state.activeTool === "entrance") {
             const isEdge = id.startsWith("A") || id.startsWith("G") || id.endsWith("1") || id.endsWith("7");
             if (!isEdge) {
                 setSetupError("The entrance must be on the edge of the board!");
                 return;
+            }
+            if (treasureMarker) {
+                const pathExists = checkPathExists(id, treasureMarker.position, wallPositions);
+                if (!pathExists) {
+                    setSetupError("Cannot place entrance here: it blocks all paths to the treasure!");
+                    return;
+                }
+            }
+        } else if (state.activeTool === "treasure") {
+            if (entranceMarker) {
+                const pathExists = checkPathExists(entranceMarker.position, id, wallPositions);
+                if (!pathExists) {
+                    setSetupError("Cannot place treasure here: it blocks all paths from the entrance!");
+                    return;
+                }
+            }
+        } else if (state.activeTool === "wall") {
+            const currentWalls = state.markers.filter(m => m.type === "wall").length;
+            if (currentWalls < 15) {
+                const newWalls = new Set(wallPositions);
+                newWalls.add(id);
+                if (entranceMarker && treasureMarker) {
+                    const pathExists = checkPathExists(entranceMarker.position, treasureMarker.position, newWalls);
+                    if (!pathExists) {
+                        setSetupError("Cannot place wall here: it blocks all paths from entrance to treasure!");
+                        return;
+                    }
+                }
             }
         }
 
@@ -191,7 +225,29 @@ export default function GameBoard() {
                         {board.map(cell => {
                             const isEntranceTool = state.activeTool === "entrance";
                             const isEdge = cell.id.startsWith("A") || cell.id.startsWith("G") || cell.id.endsWith("1") || cell.id.endsWith("7");
-                            const disabledPlacement = isEntranceTool && !isEdge;
+                            
+                            let blocksPath = false;
+                            
+                            const entranceMarker = state.markers.find(m => m.type === "entrance");
+                            const treasureMarker = state.markers.find(m => m.type === "treasure");
+                            const wallMarkers = state.markers.filter(m => m.type === "wall");
+                            const wallPositions = new Set(wallMarkers.map(m => m.position));
+                            
+                            const hasExisting = state.markers.some(m => m.position === cell.id);
+                            
+                            if (!hasExisting) {
+                                if (state.activeTool === "entrance" && treasureMarker) {
+                                    blocksPath = isEdge && !checkPathExists(cell.id, treasureMarker.position, wallPositions);
+                                } else if (state.activeTool === "treasure" && entranceMarker) {
+                                    blocksPath = !checkPathExists(entranceMarker.position, cell.id, wallPositions);
+                                } else if (state.activeTool === "wall" && entranceMarker && treasureMarker) {
+                                    const testWalls = new Set(wallPositions);
+                                    testWalls.add(cell.id);
+                                    blocksPath = !checkPathExists(entranceMarker.position, treasureMarker.position, testWalls);
+                                }
+                            }
+                            
+                            const disabledPlacement = (isEntranceTool && !isEdge) || blocksPath;
                             return (
                                 <Cell
                                     key={cell.id}
