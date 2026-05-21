@@ -1,0 +1,241 @@
+:root {
+  --text: #6b6375;
+  --text-h: #08060d;
+  --bg: #fff;
+  --border: #e5e4e7;
+  --code-bg: #f4f3ec;
+  --accent: #aa3bff;
+  --accent-bg: rgba(170, 59, 255, 0.1);
+  --accent-border: rgba(170, 59, 255, 0.5);
+  --social-bg: rgba(244, 243, 236, 0.5);
+  --shadow:
+    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+
+  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, Consolas, monospace;
+
+  font: 18px/145% var(--sans);
+  letter-spacing: 0.18px;
+  color-scheme: light dark;
+  color: var(--text);
+  background: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  @media (max-width: 1024px) {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #9ca3af;
+    --text-h: #f3f4f6;
+    --bg: #16171d;
+    --border: #2e303a;
+    --code-bg: #1f2028;
+    --accent: #c084fc;
+    --accent-bg: rgba(192, 132, 252, 0.15);
+    --accent-border: rgba(192, 132, 252, 0.5);
+    --social-bg: rgba(47, 48, 58, 0.5);
+    --shadow:
+      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
+  }
+}
+
+#root {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-family: var(--heading);
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+h1 {
+  font-size: 56px;
+  letter-spacing: -1.68px;
+  margin: 0;
+  @media (max-width: 1024px) {
+    font-size: 36px;
+  }
+}
+
+p {
+  margin: 0;
+}
+
+code {
+  font-family: var(--mono);
+  display: inline-flex;
+  border-radius: 4px;
+  color: var(--text-h);
+  font-size: 15px;
+  line-height: 135%;
+  padding: 4px 8px;
+  background: var(--code-bg);
+}
+
+.app-layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+.header {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 32px 48px;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  width: fit-content;
+  @media (max-width: 1024px) {
+    padding: 24px 32px;
+  }
+}
+
+.title {
+  display: inline-block;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+  padding-block: 0.1em;
+  background: linear-gradient(135deg, var(--text-h) 40%, var(--accent));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  @media (max-width: 1024px) {
+    font-size: 24px;
+  }
+}
+
+.main-content {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 48px;
+  gap: 16px;
+  box-sizing: border-box;
+  margin-top: -100px;
+  @media (max-width: 1024px) {
+    padding: 32px;
+    margin-top: -80px;
+  }
+}
+
+.subtitle {
+  font-size: 32px;
+  font-weight: 600;
+  color: var(--text-h);
+  margin: 0;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+  @media (max-width: 1024px) {
+    font-size: 24px;
+  }
+}
+
+.hint {
+  font-size: 16px;
+  color: var(--text);
+  margin: 0;
+}
+
+/* GameBoard styles */
+
+.board {
+  display: grid;
+
+  grid-template-columns: repeat(7, 80px);
+
+  gap: 6px;
+
+  width: fit-content;
+
+  margin-top: 20px;
+}
+
+.cell {
+  width: 80px;
+  height: 80px;
+
+  border: 1px solid #555;
+
+  background: #d98c00;
+
+  position: relative;
+
+  cursor: pointer;
+}
+
+.label {
+  position: absolute;
+
+  top: 4px;
+  left: 4px;
+
+  font-size: 12px;
+}
+
+.marker {
+  width: 24px;
+  height: 24px;
+
+  border-radius: 50%;
+
+  position: absolute;
+
+  top: 50%;
+  left: 50%;
+
+  transform: translate(-50%, -50%);
+}
+
+.marker.entrance {
+  background: green;
+}
+
+.marker.treasure {
+  background: gold;
+}
+
+.marker.wall {
+  background: black;
+}
+
+.marker.trail {
+  background: brown;
+}
+
+.marker.preview {
+  background: white;
+
+  opacity: 0.5;
+}
+
+.instructions {
+  margin-bottom: 20px;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+}
