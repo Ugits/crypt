@@ -57,6 +57,18 @@
 
 body {
   margin: 0;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea {
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  -ms-user-select: text;
+  user-select: text;
 }
 
 h1,
@@ -570,6 +582,9 @@ code {
   padding: 4px 10px;
   border-radius: 20px;
   letter-spacing: 0.05em;
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
 }
 
 .player-tag.p1 {
@@ -594,13 +609,16 @@ code {
 }
 
 .status-badge {
+  font-family: var(--sans);
   font-size: 14px;
   font-weight: 600;
   padding: 4px 12px;
   border-radius: 12px;
   background: var(--border);
   color: var(--text);
-  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
 }
 
 .header-status {
@@ -630,4 +648,60 @@ code {
 
 .marker.opponent-guess.wall {
   background: #ef4444;
+}
+
+.setup-waiting-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 30;
+  border-radius: 12px;
+}
+
+.room-code-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+}
+
+.copy-option-btn {
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 6px 16px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 0 10px var(--accent-border);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: fadeInDown 0.2s ease-out;
+}
+
+.copy-option-btn:hover {
+  background: #b554ff;
+  transform: translateY(-1px);
+}
+
+.copy-option-btn:active {
+  transform: translateY(0);
+}
+
+@keyframes fadeInDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }

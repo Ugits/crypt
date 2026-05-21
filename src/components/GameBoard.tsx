@@ -54,6 +54,9 @@ export default function GameBoard() {
     const [joinCode, setJoinCode] = useState<string>("");
     const [role, setRole] = useState<"host" | "guest" | null>(null);
 
+    // Copy room code states
+    const [copied, setCopied] = useState<boolean>(false);
+
     // Opponent secrets and guesses
     const [opponentSecret, setOpponentSecret] = useState<Marker[]>([]);
     const [opponentGuesses, setOpponentGuesses] = useState<Marker[]>([]);
@@ -82,6 +85,18 @@ export default function GameBoard() {
             if (peerRef.current) peerRef.current.destroy();
         };
     }, []);
+
+    const handleCopyCode = async () => {
+        try {
+            await navigator.clipboard.writeText(roomCode);
+            setCopied(true);
+            setTimeout(() => {
+                setCopied(false);
+            }, 2000);
+        } catch (err) {
+            console.error("Failed to copy code:", err);
+        }
+    };
 
     const hasEntrance = state.markers.some(m => m.type === "entrance");
     const hasTreasure = state.markers.some(m => m.type === "treasure");
@@ -198,6 +213,7 @@ export default function GameBoard() {
             phase: "setup",
             activeTool: "entrance",
         });
+        setCopied(false);
     }
 
     // Handle incoming P2P WebRTC data
@@ -683,7 +699,22 @@ export default function GameBoard() {
                         <>
                             <h2>Room Created</h2>
                             <p>Share this code with your friend to connect:</p>
-                            <div className="room-code-badge">{roomCode}</div>
+                            <div className="room-code-container">
+                                <div
+                                    className="room-code-badge"
+                                    onClick={handleCopyCode}
+                                    style={{ cursor: "pointer" }}
+                                    title="Click to copy room code"
+                                >
+                                    {roomCode}
+                                </div>
+                                <button
+                                    className="copy-option-btn"
+                                    onClick={handleCopyCode}
+                                >
+                                    {copied ? "✓ Copied!" : "📋 Copy Code"}
+                                </button>
+                            </div>
                             <div className="waiting-spinner" />
                             <p className="lobby-subtitle">Waiting for player 2 to join...</p>
                         </>
@@ -762,7 +793,7 @@ export default function GameBoard() {
                                     key={cell.id}
                                     cell={cell}
                                     markers={cellMarkers}
-                                    onClick={state.phase === "setup" ? handleCellClick : () => {}}
+                                    onClick={state.phase === "setup" ? handleCellClick : () => { }}
                                     disabledPlacement={state.phase === "setup" && disabledPlacement}
                                 />
                             );
@@ -818,8 +849,8 @@ export default function GameBoard() {
                 )}
 
                 {gameMode === "multiplayer" && state.phase === "setup-waiting" && (
-                    <div className="board-wrapper" style={{ minWidth: "320px", justifyContent: "center" }}>
-                        <div className="lobby-card" style={{ padding: "32px", width: "100%", boxSizing: "border-box" }}>
+                    <div className="setup-waiting-overlay">
+                        <div className="lobby-card" style={{ padding: "32px", width: "100%", maxWidth: "320px", boxSizing: "border-box" }}>
                             <h3>Setup Completed!</h3>
                             <div className="waiting-spinner" style={{ margin: "16px auto" }} />
                             <p className="lobby-subtitle" style={{ margin: 0 }}>Waiting for opponent to finish setup...</p>
@@ -855,7 +886,7 @@ export default function GameBoard() {
                                         ...opponentSecret,
                                         ...playMarkers.filter(m => m.type === "path")
                                     ]}
-                                    onClick={() => {}}
+                                    onClick={() => { }}
                                 />
                             ))}
                         </div>
