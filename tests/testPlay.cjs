@@ -90,11 +90,25 @@ async function main() {
         });
       }
 
-      // Ensure we are in setup phase
-      const isResetNeeded = await evaluate('document.querySelectorAll(".board-wrapper").length > 1 || (!!document.querySelector(".action-footer button") && document.querySelector(".action-footer button").textContent.trim() === "Play Again")');
+      // Ensure we are in setup phase with a clean board
+      const isResetNeeded = await evaluate('document.querySelectorAll(".board-wrapper").length > 1 || (!!document.querySelector(".action-footer button") && document.querySelector(".action-footer button").textContent.trim() === "Play Again") || document.querySelectorAll(".marker").length > 0');
       if (isResetNeeded) {
         console.log('Resetting game to setup phase...');
-        await evaluate('if (document.querySelector(".action-footer button")) { document.querySelector(".action-footer button").click(); }');
+        const resetByClick = await evaluate(`
+          (() => {
+            const btn = document.querySelector(".action-footer button");
+            if (btn && btn.textContent.trim() === "Play Again") {
+              btn.click();
+              return true;
+            }
+            return false;
+          })()
+        `);
+        if (!resetByClick) {
+          console.log('Reloading page to reset...');
+          await evaluate('window.location.reload()');
+          await new Promise(r => setTimeout(r, 1500));
+        }
       }
 
       console.log('--- Setup Phase ---');
@@ -144,6 +158,30 @@ async function main() {
           cell.click();
         })()
       `);
+
+      // 1.5 Try placing Treasure adjacent to Entrance at A6 (should show error)
+      console.log('Attempting to place Treasure adjacent to Entrance at A6...');
+      await evaluate(`
+        (() => {
+          const cells = Array.from(document.querySelectorAll(".board .cell"));
+          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "A6");
+          if (!cell) throw new Error("Cell A6 not found");
+          cell.click();
+        })()
+      `);
+
+      const adjErrorMsg = await evaluate('document.querySelector(".instructions h2").textContent');
+      console.log(`Instruction after clicking adjacent A6: "${adjErrorMsg}"`);
+      if (adjErrorMsg !== "The treasure cannot be placed adjacent to the entrance!") {
+        throw new Error(`Expected adjacency error but got: "${adjErrorMsg}"`);
+      }
+
+      const treasurePlacedOnAdj = await evaluate('document.querySelectorAll(".marker.treasure").length > 0');
+      if (treasurePlacedOnAdj) {
+        throw new Error('Treasure marker should not have been placed on adjacent cell A6');
+      }
+
+      await takeScreenshot('treasure_adjacency_error.png');
 
       // 2. Click Cell A5 to place Treasure
       console.log('Clicking cell A5 to place Treasure...');

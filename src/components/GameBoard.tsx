@@ -16,7 +16,7 @@ import {
 } from "../logic/gameFlow";
 
 import { createMarker } from "../logic/markerLogic";
-import { checkPathExists, checkPlayPathConnected } from "../logic/pathfinding";
+import { checkPathExists, checkPlayPathConnected, areCellsAdjacent } from "../logic/pathfinding";
 
 const board = createBoard();
 
@@ -66,6 +66,10 @@ export default function GameBoard() {
                 return;
             }
             if (treasureMarker) {
+                if (areCellsAdjacent(id, treasureMarker.position)) {
+                    setSetupError("The entrance cannot be placed adjacent to the treasure!");
+                    return;
+                }
                 const pathExists = checkPathExists(id, treasureMarker.position, wallPositions);
                 if (!pathExists) {
                     setSetupError("Cannot place entrance here: it blocks all paths to the treasure!");
@@ -74,6 +78,10 @@ export default function GameBoard() {
             }
         } else if (state.activeTool === "treasure") {
             if (entranceMarker) {
+                if (areCellsAdjacent(entranceMarker.position, id)) {
+                    setSetupError("The treasure cannot be placed adjacent to the entrance!");
+                    return;
+                }
                 const pathExists = checkPathExists(entranceMarker.position, id, wallPositions);
                 if (!pathExists) {
                     setSetupError("Cannot place treasure here: it blocks all paths from the entrance!");
@@ -252,9 +260,11 @@ export default function GameBoard() {
                             
                             if (!hasExisting) {
                                 if (state.activeTool === "entrance" && treasureMarker) {
-                                    blocksPath = isEdge && !checkPathExists(cell.id, treasureMarker.position, wallPositions);
+                                    const isAdjacent = areCellsAdjacent(cell.id, treasureMarker.position);
+                                    blocksPath = isEdge && (isAdjacent || !checkPathExists(cell.id, treasureMarker.position, wallPositions));
                                 } else if (state.activeTool === "treasure" && entranceMarker) {
-                                    blocksPath = !checkPathExists(entranceMarker.position, cell.id, wallPositions);
+                                    const isAdjacent = areCellsAdjacent(entranceMarker.position, cell.id);
+                                    blocksPath = isAdjacent || !checkPathExists(entranceMarker.position, cell.id, wallPositions);
                                 } else if (state.activeTool === "wall" && entranceMarker && treasureMarker) {
                                     const testWalls = new Set(wallPositions);
                                     testWalls.add(cell.id);

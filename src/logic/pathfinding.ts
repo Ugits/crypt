@@ -86,3 +86,16 @@ export function checkPlayPathConnected(
   return false;
 }
 
+export function areCellsAdjacent(posA: string, posB: string): boolean {
+  const letters = ["A", "B", "C", "D", "E", "F", "G"];
+  const rA = letters.indexOf(posA[0]);
+  const cA = parseInt(posA.slice(1)) - 1;
+  const rB = letters.indexOf(posB[0]);
+  const cB = parseInt(posB.slice(1)) - 1;
+
+  if (rA === -1 || rB === -1 || isNaN(cA) || isNaN(cB)) return false;
+
+  return Math.abs(rA - rB) + Math.abs(cA - cB) === 1;
+}
+
+
