@@ -4,6 +4,8 @@ Welcome to **crypt**, a high-fidelity, peer-to-peer tactical deduction game of h
 
 In **crypt**, two players design their own secret labyrinth by placing an entrance, a treasure, and ancient stone walls. Then, they take turns guessing tiles on their opponent's board. The first to connect their opponent's entrance to the treasure wins the game.
 
+> 🕹️ **[Play it live → ugits.github.io/crypt](https://ugits.github.io/crypt/)**
+
 ---
 
 ## 🎨 Game Pieces
@@ -25,7 +27,7 @@ Create your labyrinth on your secret board:
 2. **Place the Treasure**: Must not be adjacent (orthogonal) to the entrance.
 3. **Erect 15 Walls**: Position your stone walls strategically. The game enforces that there must remain **at least one valid path** connecting the entrance to the treasure.
 
-<img src="gameplay/setup_completed.png" width="600" alt="Completed Setup Board" style="border-radius: 8px; border: 1px solid #2e303a;"/>
+<img src="gameplay/setup_completed.png" width="800" alt="Completed Setup Board" style="border-radius: 8px; border: 1px solid #2e303a;"/>
 
 ### Phase 2: The Play
 Once both players finish setup, the boards lock and the match begins:
@@ -36,13 +38,13 @@ Once both players finish setup, the boards lock and the match begins:
   - 🔵 Blue dots represent path guesses.
   - 🔴 Red dots represent wall hits.
 
-<img src="gameplay/multiplayer_playing.png" width="600" alt="Active Match Board" style="border-radius: 8px; border: 1px solid #2e303a;"/>
+<img src="gameplay/multiplayer_playing.png" width="800" alt="Active Match Board" style="border-radius: 8px; border: 1px solid #2e303a;"/>
 
 ### Phase 3: Victory & Reveal
 The first player to successfully click path cells connecting the opponent's Entrance to the Treasure wins!
 Upon victory, the loser's full secret board layout is revealed side-by-side with the winner's so players can review their strategies.
 
-<img src="gameplay/play_win.png" width="600" alt="Victory Screen" style="border-radius: 8px; border: 1px solid #2e303a;"/>
+<img src="gameplay/play_win.png" width="800" alt="Victory Screen" style="border-radius: 8px; border: 1px solid #2e303a;"/>
 
 ---
 
