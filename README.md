@@ -13,7 +13,7 @@ In **crypt**, two players design their own secret labyrinth by placing an entran
 | **Entrance** | <img src="public/entrance.png" width="48" height="48" alt="Entrance"/> | **The Portal**: The starting point of the path. Must be placed on the outer edge of the grid. |
 | **Treasure** | <img src="public/treasure.png" width="48" height="48" alt="Treasure"/> | **The Relic**: The target destination. Cannot be placed directly adjacent to the entrance. |
 | **Wall** | <img src="public/wall.png" width="48" height="48" alt="Wall"/> | **Ancient Stone**: Blocks paths and immediately ends the guessing player's turn. |
-| **Path** | <img src="public/path.png" width="48" height="48" alt="Path"/> | **Energy Trail**: A clear path cell, represented by a glowing, pulsing orange energy orb. |
+| **Path** | <img src="public/path.svg" width="36" height="36" alt="Path"/> | **Energy Trail**: A clear path cell, represented by a glowing, pulsing orange energy orb. |
 
 ---
 
