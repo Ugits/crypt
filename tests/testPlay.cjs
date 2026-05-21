@@ -260,20 +260,23 @@ async function main() {
       console.log(`Instruction message: "${msg}"`);
       await takeScreenshot('play_click_b6.png');
 
-      // Click the treasure cell (A5) on Play Board to win the game
-      console.log('Clicking cell A5 (treasure) on Play Board...');
+      // Click the path cell (A6) on Play Board to connect entrance (A7) and treasure (A5)
+      console.log('Clicking cell A6 (connecting path cell) on Play Board...');
       await evaluate(`
         (() => {
           const playBoard = document.querySelectorAll(".board-wrapper")[1];
           const cells = Array.from(playBoard.querySelectorAll(".cell"));
-          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "A5");
-          if (!cell) throw new Error("Cell A5 not found on Play Board");
+          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "A6");
+          if (!cell) throw new Error("Cell A6 not found on Play Board");
           cell.click();
         })()
       `);
       
       msg = await evaluate('document.querySelector(".instructions h2").textContent');
       console.log(`Instruction message: "${msg}"`);
+      if (msg !== "Congratulations! You connected the entrance to the treasure!") {
+        throw new Error(`Expected connection success message but got: "${msg}"`);
+      }
       
       const isPlayAgainVisible = await evaluate('!!document.querySelector(".action-footer button") && document.querySelector(".action-footer button").textContent.trim() === "Play Again"');
       console.log(`Is Play Again button visible? ${isPlayAgainVisible}`);

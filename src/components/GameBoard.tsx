@@ -16,7 +16,7 @@ import {
 } from "../logic/gameFlow";
 
 import { createMarker } from "../logic/markerLogic";
-import { checkPathExists } from "../logic/pathfinding";
+import { checkPathExists, checkPlayPathConnected } from "../logic/pathfinding";
 
 const board = createBoard();
 
@@ -157,8 +157,15 @@ export default function GameBoard() {
         if (treasure) initialPlayMarkers.push({ ...treasure });
         
         setPlayMarkers(initialPlayMarkers);
-        setGameWon(false);
-        setPlayMessage("Find the path from the entrance to the treasure! Click cells on the play board.");
+
+        const isAlreadyConnected = entrance && treasure && checkPlayPathConnected(entrance.position, treasure.position, new Set<string>());
+        if (isAlreadyConnected) {
+            setGameWon(true);
+            setPlayMessage("Congratulations! You connected the entrance to the treasure!");
+        } else {
+            setGameWon(false);
+            setPlayMessage("Find the path from the entrance to the treasure! Click cells on the play board.");
+        }
 
         setState(prev => ({
             ...prev,
@@ -172,10 +179,6 @@ export default function GameBoard() {
         const existingMarker = playMarkers.find(m => m.position === id);
         
         if (existingMarker) {
-            if (existingMarker.type === "treasure") {
-                setGameWon(true);
-                setPlayMessage("Congratulations! You found the treasure!");
-            }
             return;
         }
 
@@ -186,13 +189,25 @@ export default function GameBoard() {
             setPlayMarkers(prev => [...prev, wallMarker]);
             setPlayMessage(`Ouch! You hit a wall at ${id}!`);
         } else {
-            const isTreasure = state.markers.some(m => m.type === "treasure" && m.position === id);
-            if (isTreasure) {
-                setGameWon(true);
-                setPlayMessage("Congratulations! You found the treasure!");
+            const pathMarker = createMarker("path", id);
+            setPlayMarkers(prev => [...prev, pathMarker]);
+
+            const entrance = state.markers.find(m => m.type === "entrance")?.position;
+            const treasure = state.markers.find(m => m.type === "treasure")?.position;
+            
+            if (entrance && treasure) {
+                const nextPaths = new Set(
+                    playMarkers.filter(m => m.type === "path").map(m => m.position)
+                );
+                nextPaths.add(id);
+                
+                if (checkPlayPathConnected(entrance, treasure, nextPaths)) {
+                    setGameWon(true);
+                    setPlayMessage("Congratulations! You connected the entrance to the treasure!");
+                } else {
+                    setPlayMessage("Path is clear. Keep going!");
+                }
             } else {
-                const pathMarker = createMarker("path", id);
-                setPlayMarkers(prev => [...prev, pathMarker]);
                 setPlayMessage("Path is clear. Keep going!");
             }
         }
