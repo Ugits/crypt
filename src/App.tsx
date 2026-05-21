@@ -4,10 +4,10 @@ import './styles.css'
 function App() {
   return (
     <div className="app-layout">
-      <header className="header" style={{border: "1px solid white"}}>
-        <h1 className="title" style={{border: "1px solid black"}}>sphinx</h1>
+      <header className="header">
+        <h1 className="title">sphinx</h1>
       </header>
-      <main className="main-content" style={{backgroundColor: 'Black', opacity: '0.3'}}>
+      <main className="main-content" style={{backgroundColor: 'Black'}}>
        <GameBoard />
       </main>
     </div>

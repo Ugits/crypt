@@ -96,6 +96,7 @@ code {
 }
 
 .header {
+  position: absolute;
   width: 100%;
   box-sizing: border-box;
   padding: 32px 48px;
@@ -186,6 +187,10 @@ code {
   cursor: pointer;
 }
 
+.cell:disabled {
+  cursor: not-allowed;
+}
+
 .label {
   position: absolute;
 
@@ -221,7 +226,7 @@ code {
   background: black;
 }
 
-.marker.trail {
+.marker.path {
   background: brown;
 }
 

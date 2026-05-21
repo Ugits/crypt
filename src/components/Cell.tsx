@@ -20,10 +20,13 @@ export default function Cell({
   const isPending =
     pendingPosition === cell.id;
 
+  const hasMarker = cellMarkers.length > 0;
+
   return (
     <button
-      className="cell"
+      className={`cell ${hasMarker ? 'has-marker' : ''}`}
       onClick={() => onClick(cell.id)}
+      disabled={hasMarker}
     >
       <span className="label">
         {cell.id}

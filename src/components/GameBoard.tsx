@@ -7,7 +7,6 @@ import { createBoard } from "../logic/boardLogic";
 
 import type {
     GameState,
-    MarkerType,
 } from "../logic/types";
 
 import {
@@ -31,6 +30,9 @@ export default function GameBoard() {
 
     function handleCellClick(id: string) {
         if (state.phase !== "placing") return;
+
+        const hasMarker = state.markers.some(m => m.position === id);
+        if (hasMarker) return;
 
         setState(prev => ({
             ...prev,
