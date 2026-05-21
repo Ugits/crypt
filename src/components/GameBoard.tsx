@@ -8,6 +8,7 @@ import { createBoard } from "../logic/boardLogic";
 import type {
     GameState,
     MarkerType,
+    Marker,
 } from "../logic/types";
 
 import {
@@ -25,6 +26,10 @@ export default function GameBoard() {
             phase: "setup",
             activeTool: "entrance",
         });
+
+    const [playMarkers, setPlayMarkers] = useState<Marker[]>([]);
+    const [gameWon, setGameWon] = useState<boolean>(false);
+    const [playMessage, setPlayMessage] = useState<string>("");
 
     const hasEntrance = state.markers.some(m => m.type === "entrance");
     const hasTreasure = state.markers.some(m => m.type === "treasure");
@@ -58,7 +63,7 @@ export default function GameBoard() {
                     newMarkers[entranceIdx] = { ...newMarkers[entranceIdx], position: id };
                 } else {
                     // Place new entrance
-                    newMarkers.push(createMarker("entrance", id, prev.markers.length));
+                    newMarkers.push(createMarker("entrance", id));
                 }
                 // Auto-advance to treasure
                 nextTool = "treasure";
@@ -69,14 +74,14 @@ export default function GameBoard() {
                     newMarkers[treasureIdx] = { ...newMarkers[treasureIdx], position: id };
                 } else {
                     // Place new treasure
-                    newMarkers.push(createMarker("treasure", id, prev.markers.length));
+                    newMarkers.push(createMarker("treasure", id));
                 }
                 // Auto-advance to wall
                 nextTool = "wall";
             } else if (prev.activeTool === "wall") {
                 const currentWalls = prev.markers.filter(m => m.type === "wall").length;
                 if (currentWalls < 15) {
-                    newMarkers.push(createMarker("wall", id, prev.markers.length));
+                    newMarkers.push(createMarker("wall", id));
                 }
             }
 
@@ -97,68 +102,157 @@ export default function GameBoard() {
     }
 
     function handleFinishSetup() {
+        const entrance = state.markers.find(m => m.type === "entrance");
+        const treasure = state.markers.find(m => m.type === "treasure");
+        
+        const initialPlayMarkers: Marker[] = [];
+        if (entrance) initialPlayMarkers.push({ ...entrance });
+        if (treasure) initialPlayMarkers.push({ ...treasure });
+        
+        setPlayMarkers(initialPlayMarkers);
+        setGameWon(false);
+        setPlayMessage("Find the path from the entrance to the treasure! Click cells on the play board.");
+
         setState(prev => ({
             ...prev,
             phase: "finished",
         }));
     }
 
-    function handleEditSetup() {
+    function handlePlayCellClick(id: string) {
+        if (gameWon) return;
+
+        const existingMarker = playMarkers.find(m => m.position === id);
+        
+        if (existingMarker) {
+            if (existingMarker.type === "treasure") {
+                setGameWon(true);
+                setPlayMessage("Congratulations! You found the treasure!");
+            }
+            return;
+        }
+
+        const hasSecretWall = state.markers.some(m => m.type === "wall" && m.position === id);
+        
+        if (hasSecretWall) {
+            const wallMarker = createMarker("wall", id);
+            setPlayMarkers(prev => [...prev, wallMarker]);
+            setPlayMessage(`Ouch! You hit a wall at ${id}!`);
+        } else {
+            const isTreasure = state.markers.some(m => m.type === "treasure" && m.position === id);
+            if (isTreasure) {
+                setGameWon(true);
+                setPlayMessage("Congratulations! You found the treasure!");
+            } else {
+                const pathMarker = createMarker("path", id);
+                setPlayMarkers(prev => [...prev, pathMarker]);
+                setPlayMessage("Path is clear. Keep going!");
+            }
+        }
+    }
+
+    function handlePlayAgain() {
         setState(prev => ({
             ...prev,
+            markers: [],
             phase: "setup",
+            activeTool: "entrance",
         }));
+        setPlayMarkers([]);
+        setGameWon(false);
+        setPlayMessage("");
     }
 
     return (
-        <div className="game-container">
-            <Instructions text={getSetupInstruction(state.markers, state.activeTool)} />
+        <div className="app-layout">
+            <header className="header">
+                <h1 className="title">sphinx</h1>
+            </header>
 
-            {state.phase === "setup" && (
-                <div className="tool-selector">
-                    <button
-                        className={`tool-btn entrance-btn ${state.activeTool === "entrance" ? "active" : ""}`}
-                        onClick={() => selectTool("entrance")}
-                    >
-                        Entrance ({hasEntrance ? "1" : "0"}/1)
-                    </button>
-                    <button
-                        className={`tool-btn treasure-btn ${state.activeTool === "treasure" ? "active" : ""}`}
-                        onClick={() => selectTool("treasure")}
-                    >
-                        Treasure ({hasTreasure ? "1" : "0"}/1)
-                    </button>
-                    <button
-                        className={`tool-btn wall-btn ${state.activeTool === "wall" ? "active" : ""}`}
-                        onClick={() => selectTool("wall")}
-                    >
-                        Wall ({wallsCount}/15)
-                    </button>
+            <div className="board-area">
+                {/* Left Board: Setup Board */}
+                <div className="board-wrapper">
+                    {state.phase === "finished" && <h3 className="board-title">Setup Board (Secret)</h3>}
+                    <div className={`board ${state.phase === "finished" ? "finished" : ""}`}>
+                        {board.map(cell => (
+                            <Cell
+                                key={cell.id}
+                                cell={cell}
+                                markers={state.markers}
+                                onClick={state.phase === "setup" ? handleCellClick : () => {}}
+                            />
+                        ))}
+                    </div>
                 </div>
-            )}
 
-            <div className={`board ${state.phase === "finished" ? "finished" : ""}`}>
-                {board.map(cell => (
-                    <Cell
-                        key={cell.id}
-                        cell={cell}
-                        markers={state.markers}
-                        onClick={handleCellClick}
-                    />
-                ))}
+                {/* Setup Tool Selector */}
+                {state.phase === "setup" && (
+                    <div className="tool-selector">
+                        <button
+                            className={`tool-btn entrance-btn ${state.activeTool === "entrance" ? "active" : ""}`}
+                            onClick={() => selectTool("entrance")}
+                            title="Entrance Marker"
+                        >
+                            <span className="marker-dot entrance" />
+                            <span className="tool-count">X {hasEntrance ? "0" : "1"}</span>
+                        </button>
+                        <button
+                            className={`tool-btn treasure-btn ${state.activeTool === "treasure" ? "active" : ""}`}
+                            onClick={() => selectTool("treasure")}
+                            title="Treasure Marker"
+                        >
+                            <span className="marker-dot treasure" />
+                            <span className="tool-count">X {hasTreasure ? "0" : "1"}</span>
+                        </button>
+                        <button
+                            className={`tool-btn wall-btn ${state.activeTool === "wall" ? "active" : ""}`}
+                            onClick={() => selectTool("wall")}
+                            title="Wall Marker"
+                        >
+                            <span className="marker-dot wall" />
+                            <span className="tool-count">X {15 - wallsCount}</span>
+                        </button>
+                    </div>
+                )}
+
+                {/* Right Board: Play Board */}
+                {state.phase === "finished" && (
+                    <div className="board-wrapper">
+                        <h3 className="board-title">Play Board</h3>
+                        <div className={`board ${gameWon ? "finished" : ""}`}>
+                            {board.map(cell => (
+                                <Cell
+                                    key={cell.id}
+                                    cell={cell}
+                                    markers={playMarkers}
+                                    onClick={handlePlayCellClick}
+                                />
+                            ))}
+                        </div>
+                    </div>
+                )}
             </div>
 
-            <div className="action-footer">
-                {setupReady && state.phase === "setup" && (
-                    <button className="action-btn start-btn" onClick={handleFinishSetup}>
-                        Start Game
-                    </button>
-                )}
-                {state.phase === "finished" && (
-                    <button className="action-btn edit-btn" onClick={handleEditSetup}>
-                        Edit Setup
-                    </button>
-                )}
+            <div className="footer-area">
+                <Instructions text={state.phase === "setup" ? getSetupInstruction(state.markers, state.activeTool) : playMessage} />
+                
+                <div className="action-footer">
+                    {state.phase === "setup" ? (
+                        <button
+                            className="action-btn start-btn"
+                            onClick={handleFinishSetup}
+                            style={{ visibility: setupReady ? "visible" : "hidden" }}
+                        >
+                            Start Game
+                        </button>
+                    ) : (
+                        gameWon && (
+                            <button className="action-btn start-btn" onClick={handlePlayAgain}>
+                                Play Again
+                            </button>
+                        )
+                    )}
+                </div>
             </div>
         </div>
     );

@@ -2,11 +2,10 @@ import type { Marker } from "./types";
 
 export function createMarker(
   type: Marker["type"],
-  position: string,
-  count: number
+  position: string
 ): Marker {
   return {
-    id: `${type}-${count}`,
+    id: `${type}-${crypto.randomUUID()}`,
     type,
     position,
   };

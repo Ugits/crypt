@@ -89,21 +89,19 @@ code {
 }
 
 .app-layout {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
   min-height: 100vh;
   min-height: 100svh;
+  background: var(--bg);
 }
 
 .header {
-  position: absolute;
-  width: 100%;
   box-sizing: border-box;
   padding: 32px 48px;
   display: flex;
   justify-content: flex-start;
   align-items: center;
-  width: fit-content;
   @media (max-width: 1024px) {
     padding: 24px 32px;
   }
@@ -125,41 +123,6 @@ code {
   }
 }
 
-.main-content {
-  flex-grow: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  text-align: center;
-  padding: 48px;
-  gap: 16px;
-  box-sizing: border-box;
-  margin-top: -100px;
-  @media (max-width: 1024px) {
-    padding: 32px;
-    margin-top: -80px;
-  }
-}
-
-.subtitle {
-  font-size: 32px;
-  font-weight: 600;
-  color: var(--text-h);
-  margin: 0;
-  letter-spacing: -0.03em;
-  line-height: 1.25;
-  @media (max-width: 1024px) {
-    font-size: 24px;
-  }
-}
-
-.hint {
-  font-size: 16px;
-  color: var(--text);
-  margin: 0;
-}
-
 /* GameBoard styles */
 
 .board {
@@ -170,8 +133,6 @@ code {
   gap: 6px;
 
   width: fit-content;
-
-  margin-top: 20px;
 }
 
 .cell {
@@ -227,7 +188,8 @@ code {
 }
 
 .marker.path {
-  background: brown;
+  background: #38bdf8;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
 }
 
 .marker.preview {
@@ -237,7 +199,19 @@ code {
 }
 
 .instructions {
-  margin-bottom: 20px;
+  margin: 0;
+  min-height: 35px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.instructions h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text-h);
+  text-align: center;
 }
 
 .cell:hover {
@@ -256,23 +230,81 @@ code {
 
 /* Game Setup Improvements */
 
-.game-container {
+.board-area {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: fit-content;
+  justify-self: center;
+  align-self: center;
+  gap: 48px;
+}
+
+.board-wrapper {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 16px;
+}
+
+.board-title {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-h);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: linear-gradient(135deg, var(--text-h) 60%, var(--accent));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.footer-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 32px 48px;
+  box-sizing: border-box;
   width: 100%;
+  align-self: end;
+  @media (max-width: 1024px) {
+    padding: 24px 32px;
+  }
 }
 
 .tool-selector {
+  position: absolute;
+  left: 100%;
+  margin-left: 32px;
+  top: 50%;
+  transform: translateY(-50%);
   display: flex;
+  flex-direction: column;
   gap: 12px;
-  margin-bottom: 8px;
   background: var(--code-bg);
-  padding: 8px 12px;
+  padding: 12px;
   border-radius: 12px;
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
+  z-index: 10;
+}
+
+@media (max-width: 1280px) {
+  .board-area {
+    flex-direction: column;
+    gap: 32px;
+  }
+  .tool-selector {
+    position: static;
+    transform: none;
+    flex-direction: row;
+    margin-left: 0;
+    margin-top: 16px;
+  }
 }
 
 .tool-btn {
@@ -296,6 +328,33 @@ code {
   color: var(--text-h);
 }
 
+.marker-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.marker-dot.entrance {
+  background: green;
+}
+
+.marker-dot.treasure {
+  background: gold;
+}
+
+.marker-dot.wall {
+  background: black;
+  border: 1px solid #777;
+}
+
+.tool-count {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
 /* Active states with colors matched to their markers */
 .tool-btn.entrance-btn.active {
   background: rgba(34, 197, 94, 0.15);
@@ -316,7 +375,6 @@ code {
 }
 
 .action-footer {
-  margin-top: 24px;
   display: flex;
   justify-content: center;
 }

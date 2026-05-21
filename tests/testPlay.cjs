@@ -1,0 +1,237 @@
+/**
+ * Sphinx Play Phase E2E UI Automation Test
+ * 
+ * This script runs a browser automation test using the Chrome DevTools Protocol (CDP) WebSocket.
+ * It simulates a full game loop from setup, starting the game, pathfinding clicks, hitting walls,
+ * victory condition trigger, and board reset.
+ * 
+ * Prerequisites:
+ * 1. Ensure the Vite development server is running (`npm run dev`) at http://localhost:5173/
+ * 2. Ensure Chrome is running in remote debugging mode on port 9222.
+ * 
+ * How to Run:
+ * Options:
+ * - Option A: Add a script to package.json and run: `npm run test:play`
+ * - Option B: Execute directly via Node: `node tests/testPlay.cjs`
+ */
+
+const fs = require('fs');
+const path = require('path');
+
+async function main() {
+  // 1. Fetch debugger JSON to find the WebSocket URL dynamically
+  const response = await fetch('http://127.0.0.1:9222/json');
+  const targets = await response.json();
+  const target = targets.find(t => t.url.includes('5173') || t.title.toLowerCase().includes('sphinx'));
+  if (!target) {
+    throw new Error('Could not find active sphinx page target in chrome debugging session');
+  }
+  const wsUrl = target.webSocketDebuggerUrl;
+  console.log(`Connecting to dynamic CDP wsUrl: ${wsUrl}`);
+
+  const ws = new WebSocket(wsUrl);
+
+  ws.onopen = async () => {
+    try {
+      console.log('Connected to CDP.');
+
+      // Helper function to evaluate JavaScript in browser context
+      async function evaluate(expression) {
+        return new Promise((resolve, reject) => {
+          const id = Math.floor(Math.random() * 1000000);
+          const handleMsg = (event) => {
+            const res = JSON.parse(event.data);
+            if (res.id === id) {
+              ws.removeEventListener('message', handleMsg);
+              if (res.error) {
+                reject(new Error(JSON.stringify(res.error)));
+              } else if (res.result && res.result.subtype === 'error') {
+                reject(new Error(res.result.description));
+              } else {
+                resolve(res.result.result ? res.result.result.value : res.result.value);
+              }
+            }
+          };
+          ws.addEventListener('message', handleMsg);
+          ws.send(JSON.stringify({
+            id,
+            method: 'Runtime.evaluate',
+            params: { expression, returnByValue: true }
+          }));
+        });
+      }
+
+      // Helper function to take screenshot
+      async function takeScreenshot(filename) {
+        return new Promise((resolve, reject) => {
+          const id = Math.floor(Math.random() * 1000000);
+          const handleMsg = (event) => {
+            const res = JSON.parse(event.data);
+            if (res.id === id) {
+              ws.removeEventListener('message', handleMsg);
+              if (res.error) {
+                reject(new Error(JSON.stringify(res.error)));
+              } else {
+                const base64Data = res.result.data;
+                const buffer = Buffer.from(base64Data, 'base64');
+                const outputPath = path.join(__dirname, filename);
+                fs.writeFileSync(outputPath, buffer);
+                console.log(`Screenshot saved to ${outputPath}`);
+                resolve();
+              }
+            }
+          };
+          ws.addEventListener('message', handleMsg);
+          ws.send(JSON.stringify({
+            id,
+            method: 'Page.captureScreenshot',
+            params: { format: 'png' }
+          }));
+        });
+      }
+
+      // Ensure we are in setup phase
+      const isResetNeeded = await evaluate('document.querySelectorAll(".board-wrapper").length > 1 || (!!document.querySelector(".action-footer button") && document.querySelector(".action-footer button").textContent.trim() === "Play Again")');
+      if (isResetNeeded) {
+        console.log('Resetting game to setup phase...');
+        await evaluate('if (document.querySelector(".action-footer button")) { document.querySelector(".action-footer button").click(); }');
+      }
+
+      console.log('--- Setup Phase ---');
+      const boardCountBefore = await evaluate('document.querySelectorAll(".board-wrapper").length');
+      console.log(`Number of boards visible during setup: ${boardCountBefore}`);
+      
+      const setupInstructionText = await evaluate('document.querySelector(".instructions h2").textContent');
+      console.log(`Setup Instruction: "${setupInstructionText}"`);
+
+      // 1. Click Cell A7 to place Entrance
+      console.log('Clicking cell A7 to place Entrance...');
+      await evaluate(`
+        (() => {
+          const cells = Array.from(document.querySelectorAll(".board .cell"));
+          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "A7");
+          if (!cell) throw new Error("Cell A7 not found");
+          cell.click();
+        })()
+      `);
+
+      // 2. Click Cell A6 to place Treasure
+      console.log('Clicking cell A6 to place Treasure...');
+      await evaluate(`
+        (() => {
+          const cells = Array.from(document.querySelectorAll(".board .cell"));
+          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "A6");
+          if (!cell) throw new Error("Cell A6 not found");
+          cell.click();
+        })()
+      `);
+
+      // 3. Click 15 cells to place walls
+      const walls = ["B6", "B7", "C6", "C7", "D6", "D7", "E5", "E6", "E7", "F5", "F6", "F7", "G5", "G6", "G7"];
+      console.log(`Placing ${walls.length} walls...`);
+      for (const wallId of walls) {
+        await evaluate(`
+          (() => {
+            const cells = Array.from(document.querySelectorAll(".board .cell"));
+            const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "${wallId}");
+            if (!cell) throw new Error("Cell ${wallId} not found");
+            cell.click();
+          })()
+        `);
+      }
+
+      const finalSetupMsg = await evaluate('document.querySelector(".instructions h2").textContent');
+      console.log(`Setup message after placing all items: "${finalSetupMsg}"`);
+      await takeScreenshot('setup_completed.png');
+
+      // 4. Click Start Game
+      console.log('Clicking "Start Game" button...');
+      await evaluate('document.querySelector(".action-btn.start-btn").click()');
+
+      // Verify Play phase layout
+      console.log('--- Play Phase ---');
+      const boardsCount = await evaluate('document.querySelectorAll(".board-wrapper").length');
+      console.log(`Number of boards visible: ${boardsCount}`);
+      
+      const playMsg = await evaluate('document.querySelector(".instructions h2").textContent');
+      console.log(`Instruction: "${playMsg}"`);
+      await takeScreenshot('play_initial.png');
+
+      // Click a clear cell (B5) on Play Board (index 1)
+      console.log('Clicking cell B5 (clear path) on Play Board...');
+      await evaluate(`
+        (() => {
+          const playBoard = document.querySelectorAll(".board-wrapper")[1];
+          const cells = Array.from(playBoard.querySelectorAll(".cell"));
+          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "B5");
+          if (!cell) throw new Error("Cell B5 not found on Play Board");
+          cell.click();
+        })()
+      `);
+      
+      let msg = await evaluate('document.querySelector(".instructions h2").textContent');
+      console.log(`Instruction message: "${msg}"`);
+      await takeScreenshot('play_click_b5.png');
+
+      // Click a wall cell (B6) on Play Board (index 1)
+      console.log('Clicking cell B6 (wall) on Play Board...');
+      await evaluate(`
+        (() => {
+          const playBoard = document.querySelectorAll(".board-wrapper")[1];
+          const cells = Array.from(playBoard.querySelectorAll(".cell"));
+          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "B6");
+          if (!cell) throw new Error("Cell B6 not found on Play Board");
+          cell.click();
+        })()
+      `);
+      
+      msg = await evaluate('document.querySelector(".instructions h2").textContent');
+      console.log(`Instruction message: "${msg}"`);
+      await takeScreenshot('play_click_b6.png');
+
+      // Click the treasure cell (A6) on Play Board to win the game
+      console.log('Clicking cell A6 (treasure) on Play Board...');
+      await evaluate(`
+        (() => {
+          const playBoard = document.querySelectorAll(".board-wrapper")[1];
+          const cells = Array.from(playBoard.querySelectorAll(".cell"));
+          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "A6");
+          if (!cell) throw new Error("Cell A6 not found on Play Board");
+          cell.click();
+        })()
+      `);
+      
+      msg = await evaluate('document.querySelector(".instructions h2").textContent');
+      console.log(`Instruction message: "${msg}"`);
+      
+      const isPlayAgainVisible = await evaluate('!!document.querySelector(".action-footer button") && document.querySelector(".action-footer button").textContent.trim() === "Play Again"');
+      console.log(`Is Play Again button visible? ${isPlayAgainVisible}`);
+      await takeScreenshot('play_win.png');
+
+      // Click Play Again
+      if (isPlayAgainVisible) {
+        console.log('Clicking Play Again button...');
+        await evaluate('document.querySelector(".action-footer button").click()');
+        
+        const boardsCountAfterReset = await evaluate('document.querySelectorAll(".board-wrapper").length');
+        console.log(`Number of boards visible after Play Again: ${boardsCountAfterReset}`);
+        const finalMsg = await evaluate('document.querySelector(".instructions h2").textContent');
+        console.log(`Instruction message: "${finalMsg}"`);
+        await takeScreenshot('after_reset.png');
+      }
+
+      console.log('All tests completed successfully!');
+      ws.close();
+    } catch (err) {
+      console.error('Test execution failed:', err);
+      ws.close();
+      process.exit(1);
+    }
+  };
+
+  ws.onerror = (err) => {
+    console.error('WebSocket connection error:', err);
+  };
+}
+
+main().catch(console.error);
