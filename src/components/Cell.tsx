@@ -4,29 +4,21 @@ interface Props {
   cell: CellData;
   markers: Marker[];
   onClick: (id: string) => void;
-  pendingPosition: string | null;
 }
 
 export default function Cell({
   cell,
   markers,
   onClick,
-  pendingPosition,
 }: Props) {
   const cellMarkers = markers.filter(
     marker => marker.position === cell.id
   );
 
-  const isPending =
-    pendingPosition === cell.id;
-
-  const hasMarker = cellMarkers.length > 0;
-
   return (
     <button
-      className={`cell ${hasMarker ? 'has-marker' : ''}`}
+      className="cell"
       onClick={() => onClick(cell.id)}
-      disabled={hasMarker}
     >
       <span className="label">
         {cell.id}
@@ -38,10 +30,6 @@ export default function Cell({
           className={`marker ${marker.type}`}
         />
       ))}
-
-      {isPending && (
-        <div className="marker preview" />
-      )}
     </button>
   );
 }

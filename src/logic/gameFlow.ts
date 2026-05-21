@@ -1,41 +1,21 @@
-import type { GameState, MarkerType } from "./types";
+import type { Marker, MarkerType } from "./types";
 
-export function getInstruction(
-    state: GameState): string {
-          if (state.phase === "finished") {
-    return "Setup complete!";
+export function getSetupInstruction(markers: Marker[], activeTool: MarkerType): string {
+  const hasEntrance = markers.some(m => m.type === "entrance");
+  const hasTreasure = markers.some(m => m.type === "treasure");
+  const wallsCount = markers.filter(m => m.type === "wall").length;
+
+  if (activeTool === "entrance") {
+    return hasEntrance ? "Move or place the entrance marker" : "Place the entrance marker";
   }
-
-  if (state.phase === "confirming") {
-    return `Place ${state.currentMarkerType} at ${state.pendingPosition}?`;
+  if (activeTool === "treasure") {
+    return hasTreasure ? "Move or place the treasure marker" : "Place the treasure marker";
   }
-
-  if (state.currentMarkerType === "wall") {
-    return `Place wall ${state.wallsPlaced + 1} of 15`;
-  }
-
-  return `Place the ${state.currentMarkerType}`;
-}
-    
-export function getNextMarkerType(
-  current: MarkerType,
-  wallsPlaced: number
-): MarkerType | null {
-  if (current === "entrance") {
-    return "treasure";
-  }
-
-  if (current === "treasure") {
-    return "wall";
-  }
-
-  if (current === "wall") {
-    if (wallsPlaced >= 14) {
-      return null;
+  if (activeTool === "wall") {
+    if (wallsCount < 15) {
+      return `Place walls (${wallsCount}/15)`;
     }
-
-    return "wall";
+    return "";
   }
-
-  return null;
+  return "Setup complete!";
 }

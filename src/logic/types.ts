@@ -12,17 +12,11 @@ export interface CellData {
     col: number;    
 }
 
-export type PlacementPhase = "placing" | "confirming" | "finished";
+export type PlacementPhase = "setup" | "finished";
 
 export interface GameState {
     markers: Marker[];
-
     phase: PlacementPhase;
-
-    currentMarkerType: MarkerType;
-
-    pendingPosition: string | null;
-
-    wallsPlaced: number;
+    activeTool: MarkerType;
 }
  
