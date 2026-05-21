@@ -4,12 +4,14 @@ interface Props {
   cell: CellData;
   markers: Marker[];
   onClick: (id: string) => void;
+  disabledPlacement?: boolean;
 }
 
 export default function Cell({
   cell,
   markers,
   onClick,
+  disabledPlacement,
 }: Props) {
   const cellMarkers = markers.filter(
     marker => marker.position === cell.id
@@ -17,7 +19,7 @@ export default function Cell({
 
   return (
     <button
-      className="cell"
+      className={`cell ${disabledPlacement ? "disabled-placement" : ""}`}
       onClick={() => onClick(cell.id)}
     >
       <span className="label">

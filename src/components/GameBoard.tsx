@@ -30,6 +30,7 @@ export default function GameBoard() {
     const [playMarkers, setPlayMarkers] = useState<Marker[]>([]);
     const [gameWon, setGameWon] = useState<boolean>(false);
     const [playMessage, setPlayMessage] = useState<string>("");
+    const [setupError, setSetupError] = useState<string>("");
 
     const hasEntrance = state.markers.some(m => m.type === "entrance");
     const hasTreasure = state.markers.some(m => m.type === "treasure");
@@ -48,8 +49,19 @@ export default function GameBoard() {
                 markers: prev.markers.filter(m => m.id !== existingMarker.id),
                 activeTool: existingMarker.type,
             }));
+            setSetupError("");
             return;
         }
+
+        if (state.activeTool === "entrance") {
+            const isEdge = id.startsWith("A") || id.startsWith("G") || id.endsWith("1") || id.endsWith("7");
+            if (!isEdge) {
+                setSetupError("The entrance must be on the edge of the board!");
+                return;
+            }
+        }
+
+        setSetupError("");
 
         // Place a new marker based on activeTool
         setState(prev => {
@@ -95,6 +107,7 @@ export default function GameBoard() {
 
     function selectTool(tool: MarkerType) {
         if (state.phase === "finished") return;
+        setSetupError("");
         setState(prev => ({
             ...prev,
             activeTool: tool,
@@ -161,6 +174,7 @@ export default function GameBoard() {
         setPlayMarkers([]);
         setGameWon(false);
         setPlayMessage("");
+        setSetupError("");
     }
 
     return (
@@ -174,14 +188,20 @@ export default function GameBoard() {
                 <div className="board-wrapper">
                     {state.phase === "finished" && <h3 className="board-title">Setup Board (Secret)</h3>}
                     <div className={`board ${state.phase === "finished" ? "finished" : ""}`}>
-                        {board.map(cell => (
-                            <Cell
-                                key={cell.id}
-                                cell={cell}
-                                markers={state.markers}
-                                onClick={state.phase === "setup" ? handleCellClick : () => {}}
-                            />
-                        ))}
+                        {board.map(cell => {
+                            const isEntranceTool = state.activeTool === "entrance";
+                            const isEdge = cell.id.startsWith("A") || cell.id.startsWith("G") || cell.id.endsWith("1") || cell.id.endsWith("7");
+                            const disabledPlacement = isEntranceTool && !isEdge;
+                            return (
+                                <Cell
+                                    key={cell.id}
+                                    cell={cell}
+                                    markers={state.markers}
+                                    onClick={state.phase === "setup" ? handleCellClick : () => {}}
+                                    disabledPlacement={state.phase === "setup" && disabledPlacement}
+                                />
+                            );
+                        })}
                     </div>
                 </div>
 
@@ -234,7 +254,10 @@ export default function GameBoard() {
             </div>
 
             <div className="footer-area">
-                <Instructions text={state.phase === "setup" ? getSetupInstruction(state.markers, state.activeTool) : playMessage} />
+                <Instructions 
+                    text={state.phase === "setup" ? (setupError || getSetupInstruction(state.markers, state.activeTool)) : playMessage} 
+                    isError={state.phase === "setup" && !!setupError}
+                />
                 
                 <div className="action-footer">
                     {state.phase === "setup" ? (

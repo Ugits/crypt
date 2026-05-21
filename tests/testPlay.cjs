@@ -104,6 +104,36 @@ async function main() {
       const setupInstructionText = await evaluate('document.querySelector(".instructions h2").textContent');
       console.log(`Setup Instruction: "${setupInstructionText}"`);
 
+      // 0. Click inner cell D4 (should trigger error and not place marker)
+      console.log('Clicking inner cell D4 (should trigger error)...');
+      await evaluate(`
+        (() => {
+          const cells = Array.from(document.querySelectorAll(".board .cell"));
+          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "D4");
+          if (!cell) throw new Error("Cell D4 not found");
+          cell.click();
+        })()
+      `);
+
+      const errorInstructionText = await evaluate('document.querySelector(".instructions h2").textContent');
+      console.log(`Instruction after clicking D4: "${errorInstructionText}"`);
+      if (errorInstructionText !== "The entrance must be on the edge of the board!") {
+        throw new Error(`Expected error instruction but got: "${errorInstructionText}"`);
+      }
+
+      const hasErrorClass = await evaluate('document.querySelector(".instructions").classList.contains("error")');
+      console.log(`Does instruction have error class? ${hasErrorClass}`);
+      if (!hasErrorClass) {
+        throw new Error('Expected instructions container to have "error" class');
+      }
+
+      const entrancePlacedOnInner = await evaluate('document.querySelectorAll(".marker.entrance").length > 0');
+      if (entrancePlacedOnInner) {
+        throw new Error('Entrance marker should not have been placed on inner cell D4');
+      }
+
+      await takeScreenshot('entrance_placement_error.png');
+
       // 1. Click Cell A7 to place Entrance
       console.log('Clicking cell A7 to place Entrance...');
       await evaluate(`
