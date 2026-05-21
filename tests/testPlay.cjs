@@ -142,7 +142,7 @@ async function main() {
       await evaluate(`
         (() => {
           const cells = Array.from(document.querySelectorAll(".board .cell"));
-          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "D4");
+          const cell = cells.find(c => c.dataset.cellId === "D4");
           if (!cell) throw new Error("Cell D4 not found");
           cell.click();
         })()
@@ -172,7 +172,7 @@ async function main() {
       await evaluate(`
         (() => {
           const cells = Array.from(document.querySelectorAll(".board .cell"));
-          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "A7");
+          const cell = cells.find(c => c.dataset.cellId === "A7");
           if (!cell) throw new Error("Cell A7 not found");
           cell.click();
         })()
@@ -183,7 +183,7 @@ async function main() {
       await evaluate(`
         (() => {
           const cells = Array.from(document.querySelectorAll(".board .cell"));
-          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "A6");
+          const cell = cells.find(c => c.dataset.cellId === "A6");
           if (!cell) throw new Error("Cell A6 not found");
           cell.click();
         })()
@@ -207,7 +207,7 @@ async function main() {
       await evaluate(`
         (() => {
           const cells = Array.from(document.querySelectorAll(".board .cell"));
-          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "A5");
+          const cell = cells.find(c => c.dataset.cellId === "A5");
           if (!cell) throw new Error("Cell A5 not found");
           cell.click();
         })()
@@ -218,7 +218,7 @@ async function main() {
       await evaluate(`
         (() => {
           const cells = Array.from(document.querySelectorAll(".board .cell"));
-          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "B7");
+          const cell = cells.find(c => c.dataset.cellId === "B7");
           if (!cell) throw new Error("Cell B7 not found");
           cell.click();
         })()
@@ -229,7 +229,7 @@ async function main() {
       await evaluate(`
         (() => {
           const cells = Array.from(document.querySelectorAll(".board .cell"));
-          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "A6");
+          const cell = cells.find(c => c.dataset.cellId === "A6");
           if (!cell) throw new Error("Cell A6 not found");
           cell.click();
         })()
@@ -244,7 +244,7 @@ async function main() {
       const wallPlacedOnBlocked = await evaluate(`
         (() => {
           const cells = Array.from(document.querySelectorAll(".board .cell"));
-          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "A6");
+          const cell = cells.find(c => c.dataset.cellId === "A6");
           return cell.querySelectorAll(".marker.wall").length > 0;
         })()
       `);
@@ -261,7 +261,7 @@ async function main() {
         await evaluate(`
           (() => {
             const cells = Array.from(document.querySelectorAll(".board .cell"));
-            const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "${wallId}");
+            const cell = cells.find(c => c.dataset.cellId === "${wallId}");
             if (!cell) throw new Error("Cell ${wallId} not found");
             cell.click();
           })()
@@ -291,7 +291,7 @@ async function main() {
         (() => {
           const playBoard = document.querySelectorAll(".board-wrapper")[1];
           const cells = Array.from(playBoard.querySelectorAll(".cell"));
-          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "B5");
+          const cell = cells.find(c => c.dataset.cellId === "B5");
           if (!cell) throw new Error("Cell B5 not found on Play Board");
           cell.click();
         })()
@@ -307,7 +307,7 @@ async function main() {
         (() => {
           const playBoard = document.querySelectorAll(".board-wrapper")[1];
           const cells = Array.from(playBoard.querySelectorAll(".cell"));
-          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "B6");
+          const cell = cells.find(c => c.dataset.cellId === "B6");
           if (!cell) throw new Error("Cell B6 not found on Play Board");
           cell.click();
         })()
@@ -323,7 +323,7 @@ async function main() {
         (() => {
           const playBoard = document.querySelectorAll(".board-wrapper")[1];
           const cells = Array.from(playBoard.querySelectorAll(".cell"));
-          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "A6");
+          const cell = cells.find(c => c.dataset.cellId === "A6");
           if (!cell) throw new Error("Cell A6 not found on Play Board");
           cell.click();
         })()

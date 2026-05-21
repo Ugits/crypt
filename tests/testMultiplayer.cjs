@@ -144,7 +144,7 @@ async function main() {
       await client.evaluate(`
         (() => {
           const cells = Array.from(document.querySelectorAll(".board .cell"));
-          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "A7");
+          const cell = cells.find(c => c.dataset.cellId === "A7");
           cell.click();
         })()
       `);
@@ -153,7 +153,7 @@ async function main() {
       await client.evaluate(`
         (() => {
           const cells = Array.from(document.querySelectorAll(".board .cell"));
-          const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "A5");
+          const cell = cells.find(c => c.dataset.cellId === "A5");
           cell.click();
         })()
       `);
@@ -164,7 +164,7 @@ async function main() {
         await client.evaluate(`
           (() => {
             const cells = Array.from(document.querySelectorAll(".board .cell"));
-            const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "${wallId}");
+            const cell = cells.find(c => c.dataset.cellId === "${wallId}");
             cell.click();
           })()
         `);
@@ -208,7 +208,7 @@ async function main() {
       (() => {
         const guessBoard = document.querySelectorAll(".board-wrapper")[1];
         const cells = Array.from(guessBoard.querySelectorAll(".cell"));
-        const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "B5");
+        const cell = cells.find(c => c.dataset.cellId === "B5");
         cell.click();
       })()
     `);
@@ -221,7 +221,7 @@ async function main() {
     const p2B5Markers = await p2.evaluate(`
       (() => {
         const secretBoard = document.querySelectorAll(".board-wrapper")[0];
-        const cell = Array.from(secretBoard.querySelectorAll(".cell")).find(c => c.querySelector(".label").textContent.trim() === "B5");
+        const cell = Array.from(secretBoard.querySelectorAll(".cell")).find(c => c.dataset.cellId === "B5");
         return Array.from(cell.querySelectorAll(".marker")).map(m => m.className);
       })()
     `);
@@ -239,7 +239,7 @@ async function main() {
       (() => {
         const guessBoard = document.querySelectorAll(".board-wrapper")[1];
         const cells = Array.from(guessBoard.querySelectorAll(".cell"));
-        const cell = cells.find(c => c.querySelector(".label").textContent.trim() === "A6");
+        const cell = cells.find(c => c.dataset.cellId === "A6");
         cell.click();
       })()
     `);
@@ -258,7 +258,7 @@ async function main() {
     const p2A6Markers = await p2.evaluate(`
       (() => {
         const secretBoard = document.querySelectorAll(".board-wrapper")[0];
-        const cell = Array.from(secretBoard.querySelectorAll(".cell")).find(c => c.querySelector(".label").textContent.trim() === "A6");
+        const cell = Array.from(secretBoard.querySelectorAll(".cell")).find(c => c.dataset.cellId === "A6");
         return Array.from(cell.querySelectorAll(".marker")).map(m => m.className);
       })()
     `);

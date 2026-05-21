@@ -1,9 +1,12 @@
 export type MarkerType = "entrance" | "treasure" | "wall" | "path" | "opponent-guess path" | "opponent-guess wall";
 
+export type PathVariant = "h" | "v" | "turn-tr" | "turn-tl" | "turn-br" | "turn-bl" | "end";
+
 export interface Marker {
   id: string;
   type: MarkerType;
-  position: string; 
+  position: string;
+  variant?: PathVariant;
 }
 
 export interface CellData {

@@ -18,7 +18,7 @@ import {
 } from "../logic/gameFlow";
 
 import { createMarker } from "../logic/markerLogic";
-import { checkPathExists, checkPlayPathConnected, areCellsAdjacent } from "../logic/pathfinding";
+import { checkPathExists, checkPlayPathConnected, areCellsAdjacent, getPathVariant } from "../logic/pathfinding";
 
 const board = createBoard();
 const ROOM_PREFIX = "crypt-game-";
@@ -737,6 +737,25 @@ export default function GameBoard() {
         );
     }
 
+    // Compute directional footstep variants for all play-board path markers.
+    // All path positions form the connection graph; entrance + treasure positions
+    // count as neighbors so the first step adjacent to the entrance orients correctly.
+    // The last-placed path marker always gets the "end" (stopping) variant.
+    const playPathPositions = new Set(
+        playMarkers.filter(m => m.type === "path").map(m => m.position)
+    );
+    const playEntrancePos = playMarkers.find(m => m.type === "entrance")?.position;
+    const playTreasurePos = playMarkers.find(m => m.type === "treasure")?.position;
+    const lastPathPos = [...playMarkers].reverse().find(m => m.type === "path")?.position;
+
+    const playMarkersWithVariants = playMarkers.map(m => {
+        if (m.type !== "path") return m;
+        const variant = m.position === lastPathPos
+            ? "end"
+            : getPathVariant(m.position, playPathPositions, playEntrancePos, playTreasurePos);
+        return { ...m, variant };
+    });
+
     return (
         <div className="app-layout">
             <header className="header">
@@ -840,7 +859,7 @@ export default function GameBoard() {
                                 <Cell
                                     key={cell.id}
                                     cell={cell}
-                                    markers={playMarkers}
+                                    markers={playMarkersWithVariants}
                                     onClick={handlePlayCellClick}
                                 />
                             ))}
@@ -866,7 +885,7 @@ export default function GameBoard() {
                                 <Cell
                                     key={cell.id}
                                     cell={cell}
-                                    markers={playMarkers}
+                                    markers={playMarkersWithVariants}
                                     onClick={handlePlayCellClick}
                                 />
                             ))}
@@ -884,7 +903,7 @@ export default function GameBoard() {
                                     cell={cell}
                                     markers={[
                                         ...opponentSecret,
-                                        ...playMarkers.filter(m => m.type === "path")
+                                        ...playMarkersWithVariants.filter(m => m.type === "path")
                                     ]}
                                     onClick={() => { }}
                                 />

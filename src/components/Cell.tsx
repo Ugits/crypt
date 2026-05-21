@@ -20,16 +20,15 @@ export default function Cell({
   return (
     <button
       className={`cell ${disabledPlacement ? "disabled-placement" : ""}`}
+      data-cell-id={cell.id}
       onClick={() => onClick(cell.id)}
     >
-      <span className="label">
-        {cell.id}
-      </span>
+
 
       {cellMarkers.map(marker => (
         <div
           key={marker.id}
-          className={`marker ${marker.type}`}
+          className={`marker ${marker.type}${marker.variant ? ` path-${marker.variant}` : ''}`}
         />
       ))}
     </button>
