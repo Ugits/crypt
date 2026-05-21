@@ -21,7 +21,7 @@ import { createMarker } from "../logic/markerLogic";
 import { checkPathExists, checkPlayPathConnected, areCellsAdjacent } from "../logic/pathfinding";
 
 const board = createBoard();
-const ROOM_PREFIX = "sphinx-game-";
+const ROOM_PREFIX = "crypt-game-";
 
 function generateRoomCode(): string {
     const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -633,11 +633,11 @@ export default function GameBoard() {
         return (
             <div className="app-layout">
                 <header className="header">
-                    <h1 className="title">sphinx</h1>
+                    <h1 className="title">crypt</h1>
                 </header>
 
                 <div className="lobby-container">
-                    <h2 className="lobby-title">Sphinx Maze Game</h2>
+                    <h2 className="lobby-title">Crypt Maze Game</h2>
                     <p className="lobby-subtitle">Build a secret maze and guess your friend's path before they guess yours!</p>
 
                     <div className="lobby-cards">
@@ -685,7 +685,7 @@ export default function GameBoard() {
         return (
             <div className="app-layout">
                 <header className="header">
-                    <h1 className="title">sphinx</h1>
+                    <h1 className="title">crypt</h1>
                 </header>
 
                 <div className="transition-screen">
@@ -740,7 +740,7 @@ export default function GameBoard() {
     return (
         <div className="app-layout">
             <header className="header">
-                <h1 className="title">sphinx</h1>
+                <h1 className="title">crypt</h1>
                 {gameMode === "multiplayer" && (
                     <div className="header-status">
                         <span className="status-badge">Room: {roomCode}</span>

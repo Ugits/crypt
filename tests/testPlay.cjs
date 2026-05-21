@@ -1,5 +1,5 @@
 /**
- * Sphinx Play Phase E2E UI Automation Test
+ * Crypt Play Phase E2E UI Automation Test
  * 
  * This script runs a browser automation test using the Chrome DevTools Protocol (CDP) WebSocket.
  * It simulates a full game loop from setup, starting the game, pathfinding clicks, hitting walls,
@@ -22,9 +22,9 @@ async function main() {
   // 1. Fetch debugger JSON to find the WebSocket URL dynamically
   const response = await fetch('http://127.0.0.1:9222/json');
   const targets = await response.json();
-  const target = targets.find(t => t.url.includes('5173') || t.title.toLowerCase().includes('sphinx'));
+  const target = targets.find(t => t.url.includes('5173') || t.title.toLowerCase().includes('crypt'));
   if (!target) {
-    throw new Error('Could not find active sphinx page target in chrome debugging session');
+    throw new Error('Could not find active crypt page target in chrome debugging session');
   }
   const wsUrl = target.webSocketDebuggerUrl;
   console.log(`Connecting to dynamic CDP wsUrl: ${wsUrl}`);

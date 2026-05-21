@@ -8,7 +8,7 @@ async function main() {
   // 1. Fetch active targets to find the first page
   const response = await fetch('http://127.0.0.1:9222/json');
   const targets = await response.json();
-  const existingTarget = targets.find(t => t.url.includes('5173') || t.title.toLowerCase().includes('sphinx'));
+  const existingTarget = targets.find(t => t.url.includes('5173') || t.title.toLowerCase().includes('crypt'));
   
   let p1Target;
   if (existingTarget) {
