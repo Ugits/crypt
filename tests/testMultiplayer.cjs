@@ -140,25 +140,25 @@ async function main() {
     
     // Function to set up a player board
     async function setupBoard(client, name) {
-      console.log(`${name}: Placing entrance at A7...`);
+      console.log(`${name}: Placing entrance at G7...`);
       await client.evaluate(`
         (() => {
           const cells = Array.from(document.querySelectorAll(".board .cell"));
-          const cell = cells.find(c => c.dataset.cellId === "A7");
+          const cell = cells.find(c => c.dataset.cellId === "G7");
           cell.click();
         })()
       `);
       
-      console.log(`${name}: Placing treasure at A5...`);
+      console.log(`${name}: Placing treasure at C2...`);
       await client.evaluate(`
         (() => {
           const cells = Array.from(document.querySelectorAll(".board .cell"));
-          const cell = cells.find(c => c.dataset.cellId === "A5");
+          const cell = cells.find(c => c.dataset.cellId === "C2");
           cell.click();
         })()
       `);
 
-      const walls = ["B7", "B6", "C6", "C7", "D6", "D7", "E5", "E6", "E7", "F5", "F6", "F7", "G5", "G6", "G7"];
+      const walls = ["A4", "A5", "A6", "A7", "B2", "B5", "B6", "B7", "C4", "C7", "D2", "D4", "D6", "E3", "E5"];
       console.log(`${name}: Placing 15 walls...`);
       for (const wallId of walls) {
         await client.evaluate(`
@@ -194,6 +194,22 @@ async function main() {
     await new Promise(r => setTimeout(r, 2000)); // wait for message exchange
 
     console.log('--- Play Phase ---');
+
+    // P1 (Host) guesses a winding path of 5 cells first to show some orange paths in multiplayer_playing_p1.png
+    const initialGuesses = ["G6", "G5", "G4", "G3", "G2"];
+    console.log('P1 (Host): Making initial path guesses...');
+    for (const cellId of initialGuesses) {
+      await p1.evaluate(`
+        (() => {
+          const guessBoard = document.querySelectorAll(".board-wrapper")[1];
+          const cells = Array.from(guessBoard.querySelectorAll(".cell"));
+          const cell = cells.find(c => c.dataset.cellId === "${cellId}");
+          cell.click();
+        })()
+      `);
+      await new Promise(r => setTimeout(r, 200));
+    }
+
     const p1PlayText = await p1.evaluate('document.querySelector(".instructions h2").textContent');
     const p2PlayText = await p2.evaluate('document.querySelector(".instructions h2").textContent');
     console.log(`P1 (Host) Instruction: "${p1PlayText}"`);
@@ -202,47 +218,64 @@ async function main() {
     await p1.takeScreenshot('multiplayer_playing_p1.png');
     await p2.takeScreenshot('multiplayer_playing_p2.png');
 
-    // P1 Turn: Click B5 (clear path) on Guess Board
-    console.log('P1 (Host): Guessing B5 (clear path) on Guess Board...');
+    // P1 Turn: Click B2 (wall) on Guess Board
+    console.log('P1 (Host): Guessing B2 (wall) on Guess Board...');
     await p1.evaluate(`
       (() => {
         const guessBoard = document.querySelectorAll(".board-wrapper")[1];
         const cells = Array.from(guessBoard.querySelectorAll(".cell"));
-        const cell = cells.find(c => c.dataset.cellId === "B5");
+        const cell = cells.find(c => c.dataset.cellId === "B2");
         cell.click();
       })()
     `);
     
     await new Promise(r => setTimeout(r, 1000));
     const p1GuessB5Text = await p1.evaluate('document.querySelector(".instructions h2").textContent');
-    console.log(`P1 Instruction after B5 guess: "${p1GuessB5Text}"`);
+    console.log(`P1 Instruction after B2 guess: "${p1GuessB5Text}"`);
 
     // Verify P2 shows opponent's guess as dot on their secret board!
     const p2B5Markers = await p2.evaluate(`
       (() => {
         const secretBoard = document.querySelectorAll(".board-wrapper")[0];
-        const cell = Array.from(secretBoard.querySelectorAll(".cell")).find(c => c.dataset.cellId === "B5");
+        const cell = Array.from(secretBoard.querySelectorAll(".cell")).find(c => c.dataset.cellId === "B2");
         return Array.from(cell.querySelectorAll(".marker")).map(m => m.className);
       })()
     `);
-    console.log(`P2 B5 secret cell markers:`, p2B5Markers);
-    if (!p2B5Markers.some(m => m.includes('opponent-guess') && m.includes('path'))) {
-      throw new Error("P2 secret board did not render P1's guess path dot on B5!");
+    console.log(`P2 B2 secret cell markers:`, p2B5Markers);
+    if (!p2B5Markers.some(m => m.includes('opponent-guess') && m.includes('wall'))) {
+      throw new Error("P2 secret board did not render P1's guess wall dot on B2!");
     }
 
     await p1.takeScreenshot('multiplayer_after_guess_b5_p1.png');
     await p2.takeScreenshot('multiplayer_after_guess_b5_p2.png');
 
-    // P1 Turn: Click A6 (connecting path) on Guess Board -> Should Win!
-    console.log('P1 (Host): Guessing A6 (connecting path) on Guess Board...');
-    await p1.evaluate(`
+    // P2 Turn: Click B2 (wall) on P1's board to pass turn back to P1
+    console.log('P2 (Guest): Guessing B2 (wall) on Guess Board to pass turn back...');
+    await p2.evaluate(`
       (() => {
         const guessBoard = document.querySelectorAll(".board-wrapper")[1];
         const cells = Array.from(guessBoard.querySelectorAll(".cell"));
-        const cell = cells.find(c => c.dataset.cellId === "A6");
+        const cell = cells.find(c => c.dataset.cellId === "B2");
         cell.click();
       })()
     `);
+    await new Promise(r => setTimeout(r, 1000));
+
+    // P1 Turn: Click the remaining path cells to connect G7 and C2:
+    // Path: G1 -> F1 -> E1 -> D1 -> C1
+    const remainingPath = ["G1", "F1", "E1", "D1", "C1"];
+    console.log('P1 (Host): Guessing remaining path cells to connect entrance and treasure...');
+    for (const cellId of remainingPath) {
+      await p1.evaluate(`
+        (() => {
+          const guessBoard = document.querySelectorAll(".board-wrapper")[1];
+          const cells = Array.from(guessBoard.querySelectorAll(".cell"));
+          const cell = cells.find(c => c.dataset.cellId === "${cellId}");
+          cell.click();
+        })()
+      `);
+      await new Promise(r => setTimeout(r, 200));
+    }
 
     await new Promise(r => setTimeout(r, 2000));
     const p1WinText = await p1.evaluate('document.querySelector(".instructions h2").textContent');
@@ -255,16 +288,16 @@ async function main() {
     }
 
     // Verify P2 shows opponent's final winning guess as dot on their secret board!
-    const p2A6Markers = await p2.evaluate(`
+    const p2C1Markers = await p2.evaluate(`
       (() => {
         const secretBoard = document.querySelectorAll(".board-wrapper")[0];
-        const cell = Array.from(secretBoard.querySelectorAll(".cell")).find(c => c.dataset.cellId === "A6");
+        const cell = Array.from(secretBoard.querySelectorAll(".cell")).find(c => c.dataset.cellId === "C1");
         return Array.from(cell.querySelectorAll(".marker")).map(m => m.className);
       })()
     `);
-    console.log(`P2 A6 secret cell markers:`, p2A6Markers);
-    if (!p2A6Markers.some(m => m.includes('opponent-guess') && m.includes('path'))) {
-      throw new Error("P2 secret board did not render P1's final guess path dot on A6!");
+    console.log(`P2 C1 secret cell markers:`, p2C1Markers);
+    if (!p2C1Markers.some(m => m.includes('opponent-guess') && m.includes('path'))) {
+      throw new Error("P2 secret board did not render P1's final guess path dot on C1!");
     }
 
     await p1.takeScreenshot('multiplayer_victory_p1.png');

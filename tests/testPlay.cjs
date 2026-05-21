@@ -167,70 +167,70 @@ async function main() {
 
       await takeScreenshot('entrance_placement_error.png');
 
-      // 1. Click Cell A7 to place Entrance
-      console.log('Clicking cell A7 to place Entrance...');
+      // 1. Click Cell G7 to place Entrance
+      console.log('Clicking cell G7 to place Entrance...');
       await evaluate(`
         (() => {
           const cells = Array.from(document.querySelectorAll(".board .cell"));
-          const cell = cells.find(c => c.dataset.cellId === "A7");
-          if (!cell) throw new Error("Cell A7 not found");
+          const cell = cells.find(c => c.dataset.cellId === "G7");
+          if (!cell) throw new Error("Cell G7 not found");
           cell.click();
         })()
       `);
 
-      // 1.5 Try placing Treasure adjacent to Entrance at A6 (should show error)
-      console.log('Attempting to place Treasure adjacent to Entrance at A6...');
+      // 1.5 Try placing Treasure adjacent to Entrance at F7 (should show error)
+      console.log('Attempting to place Treasure adjacent to Entrance at F7...');
       await evaluate(`
         (() => {
           const cells = Array.from(document.querySelectorAll(".board .cell"));
-          const cell = cells.find(c => c.dataset.cellId === "A6");
-          if (!cell) throw new Error("Cell A6 not found");
+          const cell = cells.find(c => c.dataset.cellId === "F7");
+          if (!cell) throw new Error("Cell F7 not found");
           cell.click();
         })()
       `);
 
       const adjErrorMsg = await evaluate('document.querySelector(".instructions h2").textContent');
-      console.log(`Instruction after clicking adjacent A6: "${adjErrorMsg}"`);
+      console.log(`Instruction after clicking adjacent F7: "${adjErrorMsg}"`);
       if (adjErrorMsg !== "The treasure cannot be placed adjacent to the entrance!") {
         throw new Error(`Expected adjacency error but got: "${adjErrorMsg}"`);
       }
 
       const treasurePlacedOnAdj = await evaluate('document.querySelectorAll(".marker.treasure").length > 0');
       if (treasurePlacedOnAdj) {
-        throw new Error('Treasure marker should not have been placed on adjacent cell A6');
+        throw new Error('Treasure marker should not have been placed on adjacent cell F7');
       }
 
       await takeScreenshot('treasure_adjacency_error.png');
 
-      // 2. Click Cell A5 to place Treasure
-      console.log('Clicking cell A5 to place Treasure...');
+      // 2. Click Cell C2 to place Treasure
+      console.log('Clicking cell C2 to place Treasure...');
       await evaluate(`
         (() => {
           const cells = Array.from(document.querySelectorAll(".board .cell"));
-          const cell = cells.find(c => c.dataset.cellId === "A5");
-          if (!cell) throw new Error("Cell A5 not found");
+          const cell = cells.find(c => c.dataset.cellId === "C2");
+          if (!cell) throw new Error("Cell C2 not found");
           cell.click();
         })()
       `);
 
-      // 3. Place wall at B7 to begin wall setup
-      console.log('Clicking cell B7 to place a wall...');
+      // 3. Place wall at F7 to begin wall setup
+      console.log('Clicking cell F7 to place a wall...');
       await evaluate(`
         (() => {
           const cells = Array.from(document.querySelectorAll(".board .cell"));
-          const cell = cells.find(c => c.dataset.cellId === "B7");
-          if (!cell) throw new Error("Cell B7 not found");
+          const cell = cells.find(c => c.dataset.cellId === "F7");
+          if (!cell) throw new Error("Cell F7 not found");
           cell.click();
         })()
       `);
 
-      // 4. Try placing a wall at A6 (which would block the path since A7 only has B7 and A6 as neighbors)
-      console.log('Attempting to click A6 (should trigger path blockage error)...');
+      // 4. Try placing a wall at G6 (which would block the path since G7 only has F7 and G6 as neighbors)
+      console.log('Attempting to click G6 (should trigger path blockage error)...');
       await evaluate(`
         (() => {
           const cells = Array.from(document.querySelectorAll(".board .cell"));
-          const cell = cells.find(c => c.dataset.cellId === "A6");
-          if (!cell) throw new Error("Cell A6 not found");
+          const cell = cells.find(c => c.dataset.cellId === "G6");
+          if (!cell) throw new Error("Cell G6 not found");
           cell.click();
         })()
       `);
@@ -244,18 +244,29 @@ async function main() {
       const wallPlacedOnBlocked = await evaluate(`
         (() => {
           const cells = Array.from(document.querySelectorAll(".board .cell"));
-          const cell = cells.find(c => c.dataset.cellId === "A6");
+          const cell = cells.find(c => c.dataset.cellId === "G6");
           return cell.querySelectorAll(".marker.wall").length > 0;
         })()
       `);
       if (wallPlacedOnBlocked) {
-        throw new Error('Wall marker should not have been placed on cell A6');
+        throw new Error('Wall marker should not have been placed on cell G6');
       }
 
       await takeScreenshot('path_blocking_error.png');
 
-      // 5. Click the remaining 14 cells to place walls (total 15 walls)
-      const walls = ["B6", "C6", "C7", "D6", "D7", "E5", "E6", "E7", "F5", "F6", "F7", "G5", "G6", "G7"];
+      // 4.5 Click F7 again to remove the wall so we have a clean board to place 15 walls
+      console.log('Clicking F7 again to remove the temporary wall...');
+      await evaluate(`
+        (() => {
+          const cells = Array.from(document.querySelectorAll(".board .cell"));
+          const cell = cells.find(c => c.dataset.cellId === "F7");
+          if (!cell) throw new Error("Cell F7 not found");
+          cell.click();
+        })()
+      `);
+
+      // 5. Click 15 cells to place walls
+      const walls = ["A4", "A5", "A6", "A7", "B2", "B5", "B6", "B7", "C4", "C7", "D2", "D4", "D6", "E3", "E5"];
       console.log(`Placing remaining ${walls.length} walls...`);
       for (const wallId of walls) {
         await evaluate(`
@@ -285,14 +296,14 @@ async function main() {
       console.log(`Instruction: "${playMsg}"`);
       await takeScreenshot('play_initial.png');
 
-      // Click a clear cell (B5) on Play Board (index 1)
-      console.log('Clicking cell B5 (clear path) on Play Board...');
+      // Click a clear cell (G6) on Play Board (index 1)
+      console.log('Clicking cell G6 (clear path) on Play Board...');
       await evaluate(`
         (() => {
           const playBoard = document.querySelectorAll(".board-wrapper")[1];
           const cells = Array.from(playBoard.querySelectorAll(".cell"));
-          const cell = cells.find(c => c.dataset.cellId === "B5");
-          if (!cell) throw new Error("Cell B5 not found on Play Board");
+          const cell = cells.find(c => c.dataset.cellId === "G6");
+          if (!cell) throw new Error("Cell G6 not found on Play Board");
           cell.click();
         })()
       `);
@@ -301,14 +312,14 @@ async function main() {
       console.log(`Instruction message: "${msg}"`);
       await takeScreenshot('play_click_b5.png');
 
-      // Click a wall cell (B6) on Play Board (index 1)
-      console.log('Clicking cell B6 (wall) on Play Board...');
+      // Click a wall cell (B2) on Play Board (index 1)
+      console.log('Clicking cell B2 (wall) on Play Board...');
       await evaluate(`
         (() => {
           const playBoard = document.querySelectorAll(".board-wrapper")[1];
           const cells = Array.from(playBoard.querySelectorAll(".cell"));
-          const cell = cells.find(c => c.dataset.cellId === "B6");
-          if (!cell) throw new Error("Cell B6 not found on Play Board");
+          const cell = cells.find(c => c.dataset.cellId === "B2");
+          if (!cell) throw new Error("Cell B2 not found on Play Board");
           cell.click();
         })()
       `);
@@ -317,17 +328,21 @@ async function main() {
       console.log(`Instruction message: "${msg}"`);
       await takeScreenshot('play_click_b6.png');
 
-      // Click the path cell (A6) on Play Board to connect entrance (A7) and treasure (A5)
-      console.log('Clicking cell A6 (connecting path cell) on Play Board...');
-      await evaluate(`
-        (() => {
-          const playBoard = document.querySelectorAll(".board-wrapper")[1];
-          const cells = Array.from(playBoard.querySelectorAll(".cell"));
-          const cell = cells.find(c => c.dataset.cellId === "A6");
-          if (!cell) throw new Error("Cell A6 not found on Play Board");
-          cell.click();
-        })()
-      `);
+      // Click the remaining path cells to connect G7 and C2:
+      // Path: G5 -> G4 -> G3 -> G2 -> G1 -> F1 -> E1 -> D1 -> C1
+      const remainingPath = ["G5", "G4", "G3", "G2", "G1", "F1", "E1", "D1", "C1"];
+      console.log("Clicking remaining path cells to connect entrance and treasure...");
+      for (const cellId of remainingPath) {
+        await evaluate(`
+          (() => {
+            const playBoard = document.querySelectorAll(".board-wrapper")[1];
+            const cells = Array.from(playBoard.querySelectorAll(".cell"));
+            const cell = cells.find(c => c.dataset.cellId === "${cellId}");
+            if (!cell) throw new Error("Cell ${cellId} not found on Play Board");
+            cell.click();
+          })()
+        `);
+      }
       
       msg = await evaluate('document.querySelector(".instructions h2").textContent');
       console.log(`Instruction message: "${msg}"`);
